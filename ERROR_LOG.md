@@ -112,3 +112,66 @@ Verification:
 Lesson Learned:
 Avoid test discovery naming conventions for ordinary
 helper classes and application models.
+
+
+## Day 1 - Database Foundation Errors
+
+### DuplicateOptionError in Alembic
+
+Error:
+configparser.DuplicateOptionError
+
+Root cause:
+The script_location option appeared twice in the
+[alembic] section of alembic.ini.
+
+Resolution:
+Removed the duplicate configuration entry.
+
+Verification:
+- Exactly one script_location entry remains.
+- Python ConfigParser validation passed.
+- Alembic connected successfully to PostgreSQL.
+
+Status: Resolved
+
+### Ruff BLE001
+
+Error:
+Do not catch blind exception: Exception
+
+Affected file:
+backend/scripts/verify_dependencies.py
+
+Root cause:
+The dependency diagnostic script intentionally catches
+package import failures to continue checking other packages.
+
+Resolution:
+Added a targeted noqa: BLE001 suppression with an
+explanatory comment.
+
+Verification:
+- Ruff checks passed.
+- All 21 dependency import checks passed.
+
+Status: Resolved
+
+### Missing Database Test File
+
+Error:
+File or directory not found:
+backend/tests/test_database.py
+
+Root cause:
+The integration test file had not yet been created.
+
+Resolution:
+Created and saved the database integration test file.
+
+Verification:
+- File existence check returned True.
+- All five database integration tests passed.
+- Full regression suite passed all 39 tests.
+
+Status: Resolved

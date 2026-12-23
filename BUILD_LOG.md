@@ -64,3 +64,61 @@ Results:
 
 Next:
 Docker PostgreSQL integration and database sessions.
+
+
+## Day 1 - Database Foundation
+
+### Block 1.6.1 - PostgreSQL Container
+
+- Configured PostgreSQL 18 using Docker Compose.
+- Created a persistent named volume.
+- Bound PostgreSQL to localhost port 5433.
+- Avoided conflict with native PostgreSQL on port 5432.
+- Configured environment-based credentials.
+- Verified container health and TCP connectivity.
+- Verified database identity using PostgreSQL CLI.
+
+### Block 1.6.2 - SQLAlchemy Integration
+
+- Added PostgreSQL settings using Pydantic.
+- Used SecretStr to reduce accidental credential exposure.
+- Constructed connection URL using SQLAlchemy URL.create.
+- Configured SQLAlchemy engine and connection pooling.
+- Created declarative ORM base.
+- Implemented database session factory.
+- Implemented session dependency with rollback and cleanup.
+- Verified authenticated database connectivity using Python.
+
+### Block 1.6.3 - Database Readiness
+
+- Implemented GET /api/v1/ready.
+- Used SELECT 1 for database availability verification.
+- Returned HTTP 503 when PostgreSQL was unavailable.
+- Verified recovery after restarting PostgreSQL.
+- Added six automated readiness tests.
+
+Observed readiness responses:
+
+- Healthy database: HTTP 200
+- Stopped database: HTTP 503
+- Restarted database: HTTP 200
+
+FastAPI was not restarted during the recovery test.
+
+### Block 1.6.4 - Alembic and Integration Tests
+
+- Initialized Alembic migration environment.
+- Integrated Alembic with application configuration.
+- Configured SQLAlchemy metadata for future migrations.
+- Verified online PostgreSQL migration connectivity.
+- Added five real database integration tests.
+- Verified transactional rollback using a temporary table.
+- Resolved duplicate INI configuration and Ruff issues.
+
+### Final Technical Verification
+
+- Automated tests: 39 passed
+- Dependency checks: 21 passed
+- Regression duration: 1.81 seconds
+- Ruff: All checks passed
+- PostgreSQL container: Healthy

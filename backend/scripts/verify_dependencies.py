@@ -3,7 +3,6 @@ import importlib
 import sys
 from importlib.metadata import version
 
-
 DEPENDENCIES = {
     "fastapi": "fastapi",
     "uvicorn": "uvicorn",
@@ -54,7 +53,8 @@ def verify_dependencies() -> bool:
 
             passed += 1
 
-        except Exception as error:
+        except Exception as error:  #noqa: BLE001
+            # Continue checking the remaining dependencies.
             print(f"[FAIL] {package_name}: {error}")
             failed += 1
 

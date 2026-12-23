@@ -3,8 +3,9 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy import URL
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -45,6 +46,28 @@ class Settings(BaseSettings):
             "http://127.0.0.1:5173",
         ]
     )
+
+    # PostgreSQL configuration
+    postgres_db: str = "twiggy_genie"
+    postgres_user: str = "twiggy_user"
+    postgres_password: SecretStr = SecretStr("")
+    postgres_host: str = "127.0.0.1"
+    postgres_port: int = Field(
+        default=5433,
+        ge=1,
+        le=65535,
+    )
+
+    @property
+    def database_url(self) -> URL:
+        return URL.create(
+            drivername="postgresql+psycopg",
+            username=self.postgres_user,
+            password=self.postgres_password.get_secret_value(),
+            host=self.postgres_host,
+            port=self.postgres_port,
+            database=self.postgres_db,
+        )
 
     model_config = SettingsConfigDict(
         env_file=PROJECT_ROOT / ".env",
