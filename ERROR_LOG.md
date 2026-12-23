@@ -60,3 +60,29 @@ Resolution:
 Used docker compose version.
 
 Status: Resolved.
+
+## Dataset Validation and Code Quality Issues
+
+Date: 2026-12-23
+Status: Resolved
+
+### Spice-Level Mismatch
+- README specifies spice levels 1-5.
+- Actual dataset contains 430 dishes with spice level 0.
+- Updated validation to accept integer levels 0-5.
+- Preserved original dataset records and identifiers.
+- Added regression tests for zero-spice records.
+
+### Ruff I001
+- Cause: Import formatting.
+- Resolution: Ruff automatic fix.
+
+### Ruff TRY004
+- Cause: ValueError used for an invalid object type.
+- Resolution: Replaced ValueError with TypeError.
+
+### Verification
+- Dataset validation: PASSED
+- Validation errors: 0
+- Ruff: PASSED
+- Pytest: 15 passed in 1.43 seconds.

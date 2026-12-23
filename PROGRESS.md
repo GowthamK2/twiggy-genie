@@ -39,3 +39,30 @@
 Executed: 0/40
 Success rate: Not measured
 Constraint violations: Not measured
+
+## Block 1.4 - Dataset Validation
+
+Status: Completed
+Date: 2026-12-23
+
+- [x] Extract original dataset
+- [x] Verify dataset folder structure
+- [x] Verify Git exclusion
+- [x] Validate 120 restaurants
+- [x] Validate 3000 dishes
+- [x] Validate 40 evaluation intent structures
+- [x] Validate unique identifiers
+- [x] Validate foreign-key relationships
+- [x] Resolve spice-level discrepancy
+- [x] Add 8 dataset regression tests
+- [x] Pass Ruff checks
+- [x] Pass all 15 tests
+
+Results:
+- Dataset validation errors: 0
+- Ruff errors: 0
+- Tests passed: 15/15
+- Original dataset records preserved: 100%
+- End-to-end agent evaluations: 0/40
+
+Next: Block 1.5 - FastAPI Application Foundation
