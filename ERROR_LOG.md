@@ -86,3 +86,29 @@ Status: Resolved
 - Validation errors: 0
 - Ruff: PASSED
 - Pytest: 15 passed in 1.43 seconds.
+
+## Pytest Collection Warning
+
+Date: 2026-12-23
+Status: Resolved
+
+Problem:
+Pytest attempted to collect the TestPayload Pydantic
+model as a test class.
+
+Root Cause:
+Pytest automatically discovers classes whose names
+begin with Test.
+
+Resolution:
+Renamed TestPayload to QuantityPayload and updated
+its references.
+
+Verification:
+- 13 API tests passed in 0.41 seconds.
+- 28 total tests passed in 1.59 seconds.
+- Zero warnings.
+
+Lesson Learned:
+Avoid test discovery naming conventions for ordinary
+helper classes and application models.
