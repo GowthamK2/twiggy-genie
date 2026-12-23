@@ -1,0 +1,36 @@
+
+# API and configuration
+fastapi
+uvicorn[standard]
+pydantic>=2,<3
+pydantic-settings
+python-dotenv
+email-validator
+
+# Database
+SQLAlchemy>=2,<3
+alembic
+psycopg[binary]>=3,<4
+
+# Authentication and security
+PyJWT>=2,<3
+argon2-cffi
+
+# Model Context Protocol
+mcp>=1,<2
+
+# AI agent and LLM providers
+langgraph
+langchain-core
+langchain-google-genai
+langchain-groq
+
+# Networking and streaming
+httpx
+sse-starlette
+
+# Testing and code quality
+pytest
+pytest-asyncio
+pytest-cov
+ruff
