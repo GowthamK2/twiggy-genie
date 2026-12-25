@@ -196,3 +196,43 @@ Date: December 23-24, 2026
 Nine core ORM models implemented. Business tables will be created through the initial Alembic migration.
 
 Runtime order safety and authentication are not implemented yet.
+
+## Block 2.2 - Initial PostgreSQL Migration
+
+Status: COMPLETE (technical implementation)
+Git commit: Pending final commit
+
+- [x] Pre-migration verification
+- [x] Generate initial Alembic revision
+- [x] Review generated migration
+- [x] Apply migration to PostgreSQL
+- [x] Verify physical database schema
+- [x] Execute PostgreSQL integration tests
+- [x] Verify transaction rollback and isolation
+- [x] Verify Alembic schema synchronization
+
+### Verified results
+
+- Migration revision: 59ef0ea2c82a
+- PostgreSQL version: 18.7
+- Business tables: 9
+- Alembic bookkeeping tables: 1
+- Business columns: 89
+- Primary keys: 9
+- Foreign keys: 14
+- Explicit CHECK constraints: 33
+- Explicit indexes: 15
+- Partial unique indexes: 2
+- PostgreSQL integration tests: 34 passed
+- Full regression suite: 123 passed
+- Full regression duration: 1.97 seconds
+- Residual test records: 0
+- Alembic check: No new upgrade operations detected
+
+### Next block
+
+Block 2.3 - Dataset Seeding
+
+- Restaurants: 0/120
+- Dishes: 0/3000
+- Assignment evaluations: 0/40

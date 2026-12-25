@@ -101,3 +101,59 @@
 ### Key security takeaway
 
 An LLM must not be the final authority for purchase authorization. Explicit user consent, ownership, expiry, current constraints and atomic confirmation consumption must be verified by deterministic backend services.
+
+## PostgreSQL Migrations and Integration Testing
+
+### Alembic
+
+Alembic manages version-controlled database schema changes.
+
+Autogenerate compares registered SQLAlchemy metadata
+with the current database schema.
+
+Generated migrations must be reviewed before execution.
+
+upgrade() applies schema changes.
+downgrade() reverses schema changes.
+
+### Database constraints
+
+PRIMARY KEY:
+Uniquely identifies a record.
+
+FOREIGN KEY:
+Enforces referential integrity.
+
+UNIQUE:
+Prevents duplicate values or combinations.
+
+CHECK:
+Validates conditions on stored records.
+
+Partial unique index:
+Enforces uniqueness only for rows matching a predicate.
+
+### Transactions
+
+Transactions group database operations into an atomic unit.
+
+SAVEPOINT allows partial rollback within a transaction.
+
+Integration tests use an outer rollback-only transaction
+and nested SAVEPOINTs for expected integrity violations.
+
+### PostgreSQL SQLSTATE
+
+23502 - NOT NULL violation
+23503 - Foreign key violation
+23505 - Unique violation
+23514 - CHECK constraint violation
+
+### Important security distinction
+
+Database constraints validate stored data.
+
+They cannot independently establish genuine user consent,
+authenticated ownership or correct business authorization.
+
+These must be enforced by application services.

@@ -148,3 +148,38 @@ FastAPI was not restarted during the recovery test.
 ### Pending
 
 Initial database migration, dataset insertion, runtime authorization, transaction locking and order safety enforcement.
+
+## 2026-12-25 - Initial PostgreSQL Migration
+
+### Implemented
+
+- Generated initial Alembic migration.
+- Reviewed generated PostgreSQL DDL.
+- Applied migration revision 59ef0ea2c82a.
+- Created all nine core commerce tables.
+- Verified physical schema and indexes.
+- Added 34 real PostgreSQL integration tests.
+- Implemented rollback-only test transactions.
+- Used SAVEPOINTs to isolate expected SQL failures.
+- Verified SQLSTATE codes and constraint names.
+
+### Verification
+
+- PostgreSQL integration tests: 34 passed in 1.09s.
+- Full regression suite: 123 passed in 1.97s.
+- All nine business tables remained empty after tests.
+- Alembic detected no pending upgrade operations.
+- Ruff corrected one lint issue with no remaining issues.
+
+### Engineering decisions
+
+Database constraints provide defense in depth.
+Application services must still enforce authorization,
+ownership, consent, expiry and transactional consistency.
+
+Integration tests currently use local Docker PostgreSQL.
+CI must provision a dedicated disposable test database.
+
+### Next
+
+Implement transactional and idempotent catalogue seeding.

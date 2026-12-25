@@ -101,3 +101,47 @@ Use foreign keys, check constraints, unique constraints and partial unique index
 The schema does not independently enforce cross-table ownership consistency, genuine user consent, all order state transitions or concurrent approval consumption. These require transactional service logic and integration tests.
 
 PostgreSQL-specific types reduce database portability. Group ordering, tracking events and preference memory require additional implementation.
+
+## Decision: Database-Level Defense in Depth
+
+### Context
+
+An AI-driven commerce system must not depend solely on
+LLM instructions for transaction integrity.
+
+### Decision
+
+Enforce structural invariants using PostgreSQL constraints,
+foreign keys and partial unique indexes.
+
+Use unique cart and confirmation references in orders
+to prevent duplicate purchases at the database level.
+
+### Alternatives
+
+1. Application validation only.
+2. Database validation only.
+3. Application validation combined with database constraints.
+
+### Selected approach
+
+Option 3.
+
+### Rationale
+
+Application services enforce business rules and authorization.
+
+Database constraints provide an additional protection layer
+against invalid writes and implementation errors.
+
+### Verification
+
+34 real PostgreSQL integration tests passed.
+
+### Limitations
+
+Database constraints alone cannot establish genuine consent,
+validate cross-table ownership or prevent every race condition.
+
+Order placement requires transactional locking,
+ownership checks and atomic confirmation consumption.
