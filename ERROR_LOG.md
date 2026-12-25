@@ -175,3 +175,55 @@ Verification:
 - Full regression suite passed all 39 tests.
 
 Status: Resolved
+
+## ERR-007 - Dataset Validator Return Contract Mismatch
+
+Date: 2026-12-25
+Status: RESOLVED
+Component: backend/scripts/seed_catalogue.py
+
+### Symptom
+
+Dataset validation passed with zero errors,
+but the seed script reported validation failure.
+
+### Root cause
+
+validate_dataset() returns a Boolean.
+
+The seed script incorrectly expected integer
+exit code 0 as the success value.
+
+### Resolution
+
+Replaced:
+
+if validation_result != 0:
+
+With:
+
+if validation_result is not True:
+
+### Verified result
+
+- 120 restaurants inserted.
+- 3000 dishes inserted.
+- All 3120 records verified.
+- Original IDs preserved.
+- Transaction committed successfully.
+
+### Lesson
+
+Verify function return contracts before integrating
+existing modules.
+
+Add regression tests for both successful and
+failed validation paths.
+
+Regression verification:
+- Validator success path: PASSED
+- Validator failure path: PASSED
+- All 18 catalogue seeding tests: PASSED
+- Full regression suite: 141 PASSED
+
+Final status: RESOLVED AND REGRESSION TESTED

@@ -157,3 +157,26 @@ They cannot independently establish genuine user consent,
 authenticated ownership or correct business authorization.
 
 These must be enforced by application services.
+
+## Catalogue Seeding and Regression Testing
+
+Concepts learned:
+
+1. Database seeding
+2. Bulk insertion
+3. Idempotency
+4. PostgreSQL ON CONFLICT
+5. PostgreSQL RETURNING
+6. Decimal monetary arithmetic
+7. Atomic transactions
+8. SAVEPOINT rollback
+9. Pytest monkeypatch
+10. Function return contracts
+11. Regression testing
+12. Source-to-database integrity verification
+
+Key lesson:
+
+Successful insertion counts alone do not guarantee
+data integrity. Verify original field values,
+foreign keys, prices and allergen information.

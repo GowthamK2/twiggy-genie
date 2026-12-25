@@ -183,3 +183,27 @@ CI must provision a dedicated disposable test database.
 ### Next
 
 Implement transactional and idempotent catalogue seeding.
+
+## 2026-12-25 - Catalogue Seeding Completed
+
+Implemented transactional catalogue seeding using
+SQLAlchemy and PostgreSQL.
+
+Features:
+- Batched inserts of up to 500 records.
+- ON CONFLICT DO NOTHING.
+- RETURNING for accurate insertion counts.
+- Decimal monetary conversion.
+- Full source-to-database field verification.
+- Caller-owned transaction management.
+
+Verified:
+- 120 restaurants and 3000 dishes.
+- Repeat execution inserted zero records.
+- All 3120 records matched the source.
+- 18 seeding tests passed in 3.16 seconds.
+- 141 regression tests passed in 4.78 seconds.
+- Zero residual test users or orders.
+
+Resolved ERR-007:
+Boolean validator return contract mismatch.

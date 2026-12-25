@@ -145,3 +145,37 @@ validate cross-table ownership or prevent every race condition.
 
 Order placement requires transactional locking,
 ownership checks and atomic confirmation consumption.
+
+## Design Decision - Idempotent Catalogue Seeding
+
+Context:
+The assignment provides a fixed catalogue with
+original restaurant and dish identifiers.
+
+Alternatives:
+1. Delete and reinsert catalogue records.
+2. Automatically overwrite existing records.
+3. Insert missing records and verify existing values.
+
+Decision:
+Option 3.
+
+Implementation:
+- PostgreSQL ON CONFLICT DO NOTHING.
+- Full source-to-database field comparison.
+- Single caller-owned transaction.
+- Original dataset IDs preserved.
+
+Benefits:
+- Prevents duplicate catalogue records.
+- Avoids silent data overwrites.
+- Detects unexpected catalogue changes.
+- Supports repeatable initialization.
+
+Limitations:
+- Designed for a fixed initial catalogue.
+- Production catalogue updates require a separate
+  synchronization and versioning strategy.
+- Concurrent catalogue updates are not tested.
+- Rollback integration test covers insertion helpers
+  within a SAVEPOINT, not every CLI failure scenario.

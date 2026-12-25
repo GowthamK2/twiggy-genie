@@ -236,3 +236,27 @@ Block 2.3 - Dataset Seeding
 - Restaurants: 0/120
 - Dishes: 0/3000
 - Assignment evaluations: 0/40
+
+## Block 2.3 - Catalogue Seeding
+
+Status: Technical implementation complete
+Git commit: Pending
+
+- [x] Original dataset validated
+- [x] Transactional seed script implemented
+- [x] 120 restaurants inserted
+- [x] 3000 dishes inserted
+- [x] All 3120 catalogue records verified
+- [x] Original IDs and field values preserved
+- [x] Repeat-run idempotency verified
+- [x] Price and allergen mismatch detection
+- [x] Parent-child insertion rollback tested
+- [x] ERR-007 regression tests passed
+- [x] 18 catalogue seeding tests passed
+- [x] 141 total regression tests passed
+- [x] Original catalogue preserved after testing
+
+Seeding tests duration: 3.16 seconds
+Full regression duration: 4.78 seconds
+
+Next: Block 2.4 - Authentication
