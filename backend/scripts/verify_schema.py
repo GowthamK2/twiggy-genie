@@ -16,6 +16,23 @@ EXPECTED_TABLES = {
     "order_confirmations",
     "orders",
     "order_items",
+    "conversations",
+    "conversation_messages",
+}
+
+
+EXPECTED_MODELS = {
+    "Address",
+    "Cart",
+    "CartItem",
+    "Conversation",
+    "ConversationMessage",
+    "Dish",
+    "Order",
+    "OrderConfirmation",
+    "OrderItem",
+    "Restaurant",
+    "User",
 }
 
 
@@ -42,6 +59,39 @@ def verify_schema() -> int:
         return 1
 
     print("[PASS] All expected tables registered")
+
+    actual_models = set(models.__all__)
+
+    if actual_models != EXPECTED_MODELS:
+        print(
+            "[FAIL] Missing models:",
+            sorted(EXPECTED_MODELS - actual_models),
+        )
+
+        print(
+            "[FAIL] Unexpected models:",
+            sorted(actual_models - EXPECTED_MODELS),
+        )
+
+        return 1
+
+    if len(models.__all__) != len(EXPECTED_MODELS):
+        print("[FAIL] Duplicate model exports")
+        return 1
+
+    actual_mappers = {
+        mapper.class_.__name__
+        for mapper in Base.registry.mappers
+    }
+
+    if (
+        actual_mappers != EXPECTED_MODELS
+        or len(Base.registry.mappers) != len(EXPECTED_MODELS)
+    ):
+        print("[FAIL] Unexpected ORM mapper configuration")
+        return 1
+
+    print("[PASS] All expected models exported")
     print("[PASS] ORM relationships configured")
 
     dialect = postgresql.dialect()
