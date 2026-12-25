@@ -57,6 +57,12 @@ class Settings(BaseSettings):
         ge=1,
         le=65535,
     )
+        # JWT authentication settings
+    jwt_secret_key: SecretStr = SecretStr("")
+    jwt_algorithm: str = "HS256"
+    jwt_access_token_expire_minutes: int = 60
+    jwt_issuer: str = "twiggy-genie"
+    jwt_audience: str = "twiggy-api"
 
     @property
     def database_url(self) -> URL:

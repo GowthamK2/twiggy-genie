@@ -260,3 +260,28 @@ Seeding tests duration: 3.16 seconds
 Full regression duration: 4.78 seconds
 
 Next: Block 2.4 - Authentication
+
+## Authentication, Profile and Address Management
+
+Status: Completed and integration tested
+
+- [x] Argon2id password hashing
+- [x] JWT authentication and validation
+- [x] Signup, login and authenticated user endpoints
+- [x] Profile retrieval and partial updates
+- [x] Diet, allergen and budget validation
+- [x] Delivery address CRUD
+- [x] Default address management
+- [x] User identity and resource ownership isolation
+- [x] Authentication and security tests: 47 passed
+- [x] Profile and address tests: 47 passed
+- [x] Full regression suite: 235 passed
+- [x] Database rollback verification
+- [x] Alembic schema consistency
+- [ ] Evaluation token API
+- [ ] JWT secret rotation verification
+- [ ] Concurrent address mutation tests
+- [ ] Referenced-address deletion tests
+- [ ] Confirmation invalidation after profile changes
+
+Next: Evaluation token API and Commerce API.

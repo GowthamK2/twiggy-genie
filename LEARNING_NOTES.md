@@ -180,3 +180,18 @@ Key lesson:
 Successful insertion counts alone do not guarantee
 data integrity. Verify original field values,
 foreign keys, prices and allergen information.
+
+## Authentication and User Management Concepts
+
+1. Argon2id password hashing and random salts.
+2. JWT signing, expiration and claim validation.
+3. FastAPI dependency injection.
+4. Pydantic request and response validation.
+5. PATCH semantics and exclude_unset.
+6. Resource ownership and IDOR prevention.
+7. Mass-assignment vulnerability prevention.
+8. PostgreSQL SELECT FOR UPDATE.
+9. Partial unique indexes.
+10. Transaction savepoints and test rollback.
+11. Real database integration testing.
+12. Foreign key integrity and deletion restrictions.

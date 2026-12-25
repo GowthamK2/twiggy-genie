@@ -207,3 +207,38 @@ Verified:
 
 Resolved ERR-007:
 Boolean validator return contract mismatch.
+
+## Authentication and User Management
+
+Date: 2026-12-25
+
+Implemented:
+- Argon2id password security utilities.
+- JWT creation and verification.
+- Authenticated signup, login and profile retrieval.
+- Partial profile updates.
+- Address creation, retrieval, update and deletion.
+- Default address management using PostgreSQL row locks.
+- User-scoped address ownership validation.
+- Request validation and mass-assignment prevention.
+
+Verification:
+- Security utility tests: 24 passed.
+- Authentication API tests: 23 passed.
+- Profile and address tests: 47 passed.
+- Full regression suite: 235 passed in 14.41 seconds.
+- Profile and address suite: 47 passed in 7.16 seconds.
+- Database rollback verified.
+- No additional migration required.
+
+Database state:
+- Users: 1
+- Addresses: 0
+- Restaurants: 120
+- Dishes: 3000
+- Orders: 0
+
+Pending:
+- Evaluation token contract confirmation.
+- Concurrent mutation testing.
+- Deployment security hardening.

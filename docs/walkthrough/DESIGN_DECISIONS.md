@@ -179,3 +179,37 @@ Limitations:
 - Concurrent catalogue updates are not tested.
 - Rollback integration test covers insertion helpers
   within a SAVEPOINT, not every CLI failure scenario.
+
+## Authentication and Address Management
+
+### Password Security
+Argon2id is used instead of storing plaintext passwords
+or using fast general-purpose hashes.
+
+### JWT Authentication
+Tokens identify users through validated UUID subject claims.
+Signature, issuer, audience and expiration are verified.
+
+### Resource Ownership
+Address queries include the authenticated user ID.
+Unauthorized resource access returns HTTP 404.
+
+### Profile Updates
+PATCH updates only explicitly supplied fields.
+Unexpected fields are rejected by Pydantic.
+
+### Default Address
+The first address automatically becomes the default.
+Deleting the default promotes another saved address.
+A partial unique index prevents multiple default addresses.
+User-row locking serializes address mutation requests.
+
+### Integration Testing
+Tests execute against PostgreSQL using transaction
+savepoints and outer transaction rollback.
+
+### Limitations
+Concurrent address operations are not yet tested.
+Coordinates are client supplied and not geocoded.
+Profile and address changes must be revalidated at checkout.
+JWT revocation and rate limiting remain pending.
