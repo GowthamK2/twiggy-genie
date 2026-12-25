@@ -4,6 +4,7 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import create_engine, pool
 
+import backend.app.models  # noqa: F401
 from backend.app.core.config import get_settings
 from backend.app.db.base import Base
 
@@ -14,11 +15,12 @@ if config.config_file_name is not None:
 
 settings = get_settings()
 
+# Importing backend.app.models registers all ORM tables.
 target_metadata = Base.metadata
 
 
 def run_migrations_offline() -> None:
-    """Generate migration SQL without a database connection."""
+    """Generate SQL without connecting to PostgreSQL."""
 
     context.configure(
         url=settings.database_url,
@@ -33,7 +35,7 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
-    """Execute migrations against PostgreSQL."""
+    """Execute migrations using a database connection."""
 
     connectable = create_engine(
         settings.database_url,

@@ -67,3 +67,37 @@ must be atomic.
 Status:
 Session infrastructure and rollback behavior verified.
 Business-level transactions remain to be implemented.
+
+## Core Commerce Schema Decisions
+
+### Preserve source identifiers
+
+Use the original restaurant and dish identifiers to maintain dataset integrity and evaluation compatibility.
+
+### Monetary precision
+
+Use Decimal and PostgreSQL NUMERIC instead of binary floating-point arithmetic for monetary values.
+
+### Versioned carts
+
+Bind order previews to a cart version and canonical purchase snapshot. Reject stale confirmations when purchase details change.
+
+### Explicit approval
+
+Store approval state separately from the confirmation identifier. A confirmation identifier alone is not proof of user consent.
+
+Require separate verified approval actions for high-value purchases above ₹2,000.
+
+### Purchase snapshots
+
+Store historical dish details, prices and delivery address information to prevent catalogue changes from altering previous purchases.
+
+### Database integrity
+
+Use foreign keys, check constraints, unique constraints and partial unique indexes as additional integrity boundaries.
+
+### Known limitations
+
+The schema does not independently enforce cross-table ownership consistency, genuine user consent, all order state transitions or concurrent approval consumption. These require transactional service logic and integration tests.
+
+PostgreSQL-specific types reduce database portability. Group ordering, tracking events and preference memory require additional implementation.

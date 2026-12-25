@@ -122,3 +122,29 @@ FastAPI was not restarted during the recovery test.
 - Regression duration: 1.81 seconds
 - Ruff: All checks passed
 - PostgreSQL container: Healthy
+
+## Day 2 — Block 2.1: Core Database Models
+
+### Implemented
+
+- Restaurant and dish catalogue models preserving original dataset fields and IDs.
+- User identity, dietary preferences and delivery address models.
+- Version-controlled carts and cart items.
+- Expiring order confirmation records with high-value approval requirements.
+- Order and order item purchase snapshots.
+- PostgreSQL-compatible schema constraints and indexes.
+- Alembic metadata registration.
+- Consolidated schema verification script and automated tests.
+
+### Engineering decisions
+
+- UUID identifiers for application-created entities.
+- Decimal monetary calculations using PostgreSQL NUMERIC.
+- PostgreSQL ARRAY for allergens.
+- JSONB for purchase snapshots.
+- Partial unique indexes for active personal carts and default addresses.
+- Restrictive deletion policies for historical purchase references.
+
+### Pending
+
+Initial database migration, dataset insertion, runtime authorization, transaction locking and order safety enforcement.

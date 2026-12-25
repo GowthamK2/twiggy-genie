@@ -171,3 +171,28 @@ Date: December 23-24, 2026
 - Database integration tests require running PostgreSQL.
 - MCP transport and LLM integration remain unverified.
 - Production dependency and deployment configuration is pending.
+
+## Day 2 — Core Database Models
+
+- [x] Environment and Git synchronization verified
+- [x] PostgreSQL connectivity verified
+- [x] Dataset validation completed
+- [x] Restaurant and Dish models
+- [x] User and Address models
+- [x] Cart and CartItem models
+- [x] OrderConfirmation model
+- [x] Order and OrderItem models
+- [x] Alembic model registration
+- [x] Consolidated ORM schema validation
+- [ ] Initial database migration
+- [ ] PostgreSQL constraint integration tests
+- [ ] Dataset seeding
+- [ ] Authentication and authorization
+- [ ] Commerce API
+- [ ] Deterministic safety services
+
+### Current implementation
+
+Nine core ORM models implemented. Business tables will be created through the initial Alembic migration.
+
+Runtime order safety and authentication are not implemented yet.
