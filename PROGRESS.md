@@ -315,3 +315,45 @@ Next:
 - Cart management and pricing
 - Secure order confirmation
 - Order lifecycle
+## Block 3.2 and 3.3 - Safety Engine and Cart Commerce
+
+Status: Completed for implemented scope
+Date: 2026-12-25
+
+### Completed
+
+- Shared deterministic safety policy engine.
+- Dietary restriction intersection.
+- Allergen exclusion union.
+- Strictest applicable budget enforcement.
+- Persistent cart safety restrictions.
+- Transactional cart mutations.
+- Authenticated cart REST API with five operations.
+- User-scoped cart ownership.
+- Cart version increment and confirmation revocation.
+- Structured safety violation responses.
+- Cross-city cart rejection.
+- Explicit cart clearing and abandonment.
+- High-value approval threshold calculation.
+- Alembic migration be4551e7ad9f.
+
+### Verification
+
+- Safety service tests: 37 passed.
+- Cart integration tests: 47 passed in 7.53 seconds.
+- Full regression suite: 372 passed in 21.39 seconds.
+- Backend Ruff validation: passed.
+- Alembic schema drift check: passed.
+- Database cleanup: verified.
+- Seeded catalogue: 120 restaurants and 3000 dishes.
+
+### Remaining
+
+- Secure checkout and genuine user confirmation.
+- Order placement and order lifecycle.
+- Concurrent-request verification.
+- Dedicated tests for new database constraints.
+- Conversation policy updates independent of item mutations.
+- Evaluation token endpoint.
+- MCP server and agent integration.
+

@@ -263,3 +263,62 @@ is unavailable.
 - Raw catalogue descriptions are untrusted content.
 - Cart and checkout safety require revalidation.
 - Evaluation token contract remains unconfirmed.
+## Persistent Cart Safety Policy
+
+### Decision
+
+Persist effective dietary restrictions, excluded
+allergens, maximum total and Jain requirements in
+the active cart.
+
+### Rationale
+
+Multi-turn conversations may omit previously stated
+restrictions. Persisting the effective policy prevents
+later cart requests from silently weakening them.
+
+### Policy combination
+
+- Allowed dietary types: intersection.
+- Excluded allergens: union.
+- Maximum total: minimum applicable budget.
+- Jain requirement: logical OR.
+
+### Trade-offs
+
+This conservative approach also retains effective
+profile restrictions until the cart is abandoned.
+
+A legitimate preference change may require an explicit
+cart reset. The AI agent must not use cart clearing
+as an autonomous safety bypass.
+
+## Transactional Cart Mutation
+
+Cart mutations use user and cart row locks, validate
+proposed state, increment cart version and revoke
+outdated confirmations within the transaction.
+
+Rejected operations are rolled back.
+
+Sequential integration tests verify these behaviors.
+Concurrent-request testing remains necessary.
+
+## Structured Safety Errors
+
+Safety conflicts return HTTP 409 with machine-readable
+violation codes and proposed monetary totals.
+
+This enables clients and agents to identify failures
+without parsing arbitrary natural-language messages.
+
+## Current Limitations
+
+Delivery fees currently use a zero-fee policy.
+Checkout must independently validate the delivery
+address, authoritative prices and final cart safety.
+
+High-value approval count is calculated, but genuine
+user consent and confirmation consumption require
+the upcoming checkout implementation.
+

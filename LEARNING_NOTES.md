@@ -213,3 +213,31 @@ foreign keys, prices and allergen information.
 13. Service layer and API layer separation.
 14. Resource ownership validation.
 15. Real PostgreSQL integration testing.
+## Deterministic Safety and Transactional Cart
+
+### Concepts learned
+
+1. Domain service separation.
+2. Immutable safety policy objects.
+3. Set intersection for dietary restrictions.
+4. Set union for allergen exclusions.
+5. Decimal arithmetic for monetary values.
+6. PostgreSQL ARRAY columns and constraints.
+7. Persistent conversation restrictions.
+8. SELECT FOR UPDATE row locking.
+9. Transaction commit and rollback.
+10. Cart versioning.
+11. Confirmation invalidation.
+12. FastAPI dependency injection.
+13. Structured domain error responses.
+14. Database-backed integration testing.
+15. SAVEPOINT-based test isolation.
+
+### Key takeaway
+
+An LLM can interpret user intent, but deterministic
+backend code must enforce ordering restrictions.
+
+The AI model is not the authority for deciding whether
+an unsafe cart mutation is permitted.
+

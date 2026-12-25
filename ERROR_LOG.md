@@ -227,3 +227,25 @@ Regression verification:
 - Full regression suite: 141 PASSED
 
 Final status: RESOLVED AND REGRESSION TESTED
+## ERR-010 - Ruff style violations in safety service
+
+Resolution: corrected Decimal construction style and
+applied Ruff fixes.
+
+Verification: all 37 safety service tests passed.
+
+## ERR-011 - Cart service import ordering
+
+Resolution: applied Ruff automatic import fixes.
+
+Verification: service imports and regression tests
+passed.
+
+## Cart integration test implementation
+
+Three Ruff-fixable issues were reported and corrected.
+Exact individual rule codes were not captured.
+
+All 47 cart integration tests passed on the first
+functional execution. No functional failures recorded.
+

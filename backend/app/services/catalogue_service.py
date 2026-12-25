@@ -1,6 +1,4 @@
 
-from decimal import Decimal
-
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -15,6 +13,7 @@ from backend.app.schemas.catalogue import (
     RestaurantSearchResponse,
 )
 from backend.app.services.eta_service import estimate_delivery
+from backend.app.services.safety_service import build_safety_policy
 
 
 class CatalogueNotFoundError(ValueError):
@@ -23,14 +22,6 @@ class CatalogueNotFoundError(ValueError):
 
 class SearchContextError(ValueError):
     """Required search context is unavailable."""
-
-
-DIET_RULES = {
-    "veg": {"veg"},
-    "egg": {"veg", "egg"},
-    "nonveg": {"veg", "egg", "nonveg"},
-    "jain": {"veg"},
-}
 
 
 def search_restaurants(
@@ -169,22 +160,6 @@ def resolve_address(
     return address
 
 
-def effective_price_limit(
-    user: User,
-    params: DishSearchParams,
-) -> Decimal | None:
-    limits = [
-        value
-        for value in (
-            user.default_budget,
-            params.max_price,
-        )
-        if value is not None
-    ]
-
-    return min(limits) if limits else None
-
-
 def search_dishes(
     db: Session,
     user: User,
@@ -214,25 +189,22 @@ def search_dishes(
             "Specify a city or save a delivery address"
         )
 
-    allowed_types = DIET_RULES[user.diet].copy()
-
-    if params.diet is not None:
-        allowed_types &= DIET_RULES[params.diet]
-
-    requires_jain = (
-        user.diet == "jain"
-        or params.diet == "jain"
+    # Centralized deterministic safety policy.
+    policy = build_safety_policy(
+        user=user,
+        requested_diet=params.diet,
+        additional_allergens=params.exclude_allergens,
+        requested_budget=params.max_price,
     )
 
+    allowed_types = policy.allowed_types
+    requires_jain = policy.requires_jain
     excluded_allergens = sorted(
-        set(user.allergens)
-        | set(params.exclude_allergens)
+        policy.excluded_allergens
     )
+    price_limit = policy.max_total
 
-    price_limit = effective_price_limit(
-        user, params
-    )
-
+    # Build the authoritative catalogue query.
     statement = (
         select(Dish, Restaurant)
         .join(
@@ -289,6 +261,7 @@ def search_dishes(
 
     results = []
 
+    # Calculate delivery estimates when an address exists.
     for dish, restaurant in rows:
         estimate = None
 
@@ -333,6 +306,7 @@ def search_dishes(
             )
         )
 
+    # Apply deterministic sorting before pagination.
     if params.sort_by == "price_asc":
         results.sort(
             key=lambda item: (

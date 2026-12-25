@@ -280,3 +280,32 @@ Database state:
 - Orders: 0
 
 All temporary integration test records rolled back.
+## 2026-12-25 - Deterministic Safety and Cart Commerce
+
+Implemented a shared safety engine used by catalogue
+search and transactional cart operations.
+
+Cart restrictions are persisted in PostgreSQL so that
+subsequent requests cannot silently weaken existing
+dietary, allergen or budget constraints.
+
+Implemented authenticated endpoints:
+
+- GET /api/v1/cart
+- POST /api/v1/cart/items
+- PATCH /api/v1/cart/items/{dish_id}
+- DELETE /api/v1/cart/items/{dish_id}
+- DELETE /api/v1/cart
+
+Successful mutations increment cart version and revoke
+pending or approved confirmations.
+
+Verification:
+- 47 cart integration tests passed.
+- 372 total backend tests passed.
+- Full regression execution time: 21.39 seconds.
+- Ruff validation passed.
+- Test database records rolled back successfully.
+
+Next milestone: secure checkout and order placement.
+
