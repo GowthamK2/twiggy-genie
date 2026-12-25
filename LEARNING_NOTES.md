@@ -314,3 +314,17 @@ A confirmation identifier does not establish user consent. Placement requires in
 ### Concurrent Verification
 
 Independent MCP sessions were used to exercise overlapping requests and verify that authenticated user identities remained isolated during the tested operations.
+
+## Lessons from persistent agent discovery
+
+- Conversation messages and authoritative preferences are different
+  forms of memory.
+- Prompts alone cannot guarantee safety constraint enforcement.
+- Deterministic guards must validate model-generated tool arguments.
+- Historical assistant responses are not current catalogue evidence.
+- Async task groups can wrap provider exceptions in ExceptionGroup.
+- Provider rate limits must return controlled errors.
+- Structured results can be rendered without an additional LLM call.
+- Optimistic concurrency prevents stale conversation updates.
+- Different LLM providers may generate different unnecessary filters.
+- Real integration testing exposes issues missed by mocked tests.

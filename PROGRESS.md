@@ -426,3 +426,26 @@ Core MCP implementation is functionally verified. Remaining compatibility and ev
 ### Next Milestone
 
 M6 — LangGraph AI Agent and natural-language tool orchestration.
+
+## Persistent multi-turn discovery milestone
+
+- [x] Conversation persistence
+- [x] History reconstruction
+- [x] Preference memory
+- [x] Discovery argument enforcement
+- [x] Persistent chat API
+- [x] Grounded discovery optimization
+- [x] Groq real multi-turn verification
+- [x] Gemini real multi-turn verification
+- [x] Provider error handling
+- [x] Conversation concurrency protection
+- [x] Full regression suite — 786 passing tests
+
+Known limitations:
+- Grounded response rendering targets straightforward English searches.
+- Follow-up exclusion covers the immediately previous recommendation set.
+- Groq live verification used test pacing and preceded the final
+  provider-independent keyword normalization fix.
+- The internal chat agent does not support commerce mutations yet.
+
+Next milestone: Secure agent-assisted ordering.

@@ -385,3 +385,24 @@ Database assertions verified that the confirmation was consumed, the cart was ma
 - Natural-language agent orchestration.
 - Additional MCP error-handling and cart-editing edge cases.
 - Dataset evaluation intents and production deployment.
+
+## Persistent multi-turn AI discovery
+
+- Implemented provider-independent conversation history.
+- Persisted conversation preferences in PostgreSQL.
+- Added deterministic discovery argument guards.
+- Implemented authenticated persistent chat API.
+- Added atomic conversation version checking.
+- Implemented grounded recommendation rendering.
+- Optimized straightforward discovery to one LLM inference.
+- Added previous-recommendation exclusion for follow-ups.
+- Added provider rate-limit and nested exception handling.
+- Added redundant spice keyword normalization.
+- Verified real multi-turn Groq and Gemini integration.
+- Added concurrent conversation regression tests.
+
+Validation:
+- Full suite: 786 tests passed.
+- Same-conversation concurrent updates: conflict protection tested.
+- Independent conversations: concurrent execution tested.
+- No cart mutations or orders during discovery verification.

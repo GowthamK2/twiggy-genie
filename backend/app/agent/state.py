@@ -1,8 +1,10 @@
 
-from typing import Annotated, Any, TypedDict
+from typing import Annotated, Any, NotRequired, TypedDict
 
 from langchain_core.messages import BaseMessage
 from langgraph.graph.message import add_messages
+
+from backend.app.schemas.conversation import ConversationContext
 
 
 class ToolTrace(TypedDict):
@@ -27,3 +29,6 @@ class AgentState(TypedDict):
     final_response: str
 
     stop_reason: str | None
+
+    conversation_context: NotRequired[ConversationContext]
+    previous_recommendation_ids: NotRequired[list[str]]

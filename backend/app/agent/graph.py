@@ -1,22 +1,36 @@
 
 import json
+from collections.abc import Sequence
 from time import perf_counter
 from typing import Any, Literal
 
 from langchain_core.messages import (
     AIMessage,
+    BaseMessage,
     HumanMessage,
     SystemMessage,
     ToolMessage,
 )
 from langgraph.graph import END, START, StateGraph
 from mcp.shared.exceptions import McpError
+from pydantic import ValidationError
 
+from backend.app.agent.discovery_guard import guard_discovery_arguments
+from backend.app.agent.grounded_discovery import (
+    complete_grounded_discovery,
+    plan_grounded_discovery,
+)
+from backend.app.agent.input_state import build_initial_state
 from backend.app.agent.llm_provider import create_llm
 from backend.app.agent.mcp_client import (
     MCPClientError,
     TwiggyMCPClient,
     open_twiggy_mcp_client,
+)
+from backend.app.agent.message_codec import sanitize_text
+from backend.app.agent.preference_memory import (
+    PreferenceMemoryError,
+    apply_user_preferences,
 )
 from backend.app.agent.prompts import (
     DISCOVERY_SYSTEM_PROMPT,
@@ -29,6 +43,7 @@ from backend.app.agent.tool_registry import (
     build_llm_tool_definitions,
 )
 from backend.app.core.config import get_settings
+from backend.app.schemas.conversation import ConversationContext
 
 DISCOVERY_TOOLS = frozenset(
     {
@@ -39,7 +54,6 @@ DISCOVERY_TOOLS = frozenset(
 
 MAX_TOOL_RESULT_CHARS = 100_000
 
-MAX_USER_MESSAGE_CHARS = 4000
 
 
 def extract_response_text(
@@ -75,6 +89,7 @@ def serialize_tool_result(
         payload,
         ensure_ascii=False,
         default=str,
+        separators=(",", ":"),
     )
 
     if len(content) > MAX_TOOL_RESULT_CHARS:
@@ -151,7 +166,26 @@ async def execute_discovery_tool(
 
 async def build_agent_graph(
     client: TwiggyMCPClient,
+    *,
+    context: ConversationContext | None = None,
 ) -> Any:
+
+    effective_context = context or ConversationContext()
+
+    context_json = effective_context.model_dump_json(
+        exclude={
+            "recent_recommendations",
+            "pending_confirmation_id",
+        }
+    )
+
+    system_prompt = (
+        DISCOVERY_SYSTEM_PROMPT
+        + "\n\nEffective conversation preferences:\n"
+        + context_json
+        + "\nPreserve these restrictions. "
+        "Tool arguments may be tightened by the backend."
+    )
 
     settings = get_settings()
 
@@ -189,7 +223,7 @@ async def build_agent_graph(
         response = await bound_llm.ainvoke(
             [
                 SystemMessage(
-                    content=DISCOVERY_SYSTEM_PROMPT
+                    content=system_prompt
                 ),
                 *state["messages"],
             ]
@@ -256,6 +290,18 @@ async def build_agent_graph(
 
         count = state["tool_call_count"]
 
+        grounded_response: str | None = None
+
+        user_message = next(
+            (
+                entry.content
+                for entry in reversed(state["messages"])
+                if isinstance(entry, HumanMessage)
+                and isinstance(entry.content, str)
+            ),
+            "",
+        )
+
         for call in message.tool_calls:
 
             name = call["name"]
@@ -274,6 +320,8 @@ async def build_agent_graph(
             started = perf_counter()
 
             if count >= max_tool_calls:
+                arguments = {}
+
                 payload = error_payload(
                     "TOOL_LIMIT_REACHED",
                     "The tool execution limit "
@@ -283,11 +331,55 @@ async def build_agent_graph(
             else:
                 count += 1
 
-                payload = await execute_discovery_tool(
-                    client,
-                    name,
-                    arguments,
-                )
+                try:
+                    arguments = guard_discovery_arguments(
+                        name,
+                        arguments,
+                        effective_context,
+                    )
+
+                except (PreferenceMemoryError, ValidationError):
+                    arguments = {}
+
+                    payload = error_payload(
+                        "DISCOVERY_ARGUMENTS_REJECTED",
+                        "The discovery request violates "
+                        "the supported argument requirements.",
+                    )
+
+                else:
+                    plan = None
+
+                    if len(message.tool_calls) == 1:
+                        plan = plan_grounded_discovery(
+                            name,
+                            arguments,
+                            user_message,
+                            state.get(
+                                "previous_recommendation_ids",
+                                [],
+                            ),
+                        )
+
+                    if plan is not None:
+                        arguments = plan.arguments
+
+                    payload = await execute_discovery_tool(
+                        client,
+                        name,
+                        arguments,
+                    )
+
+                    if plan is not None:
+                        grounded = complete_grounded_discovery(
+                            name,
+                            payload,
+                            plan,
+                        )
+
+                        if grounded is not None:
+                            payload = grounded.payload
+                            grounded_response = grounded.response
 
             latency_ms = (
                 perf_counter() - started
@@ -305,6 +397,9 @@ async def build_agent_graph(
                 serialized_payload.get("success")
                 is True
             )
+
+            if not success:
+                grounded_response = None
 
             traces.append(
                 {
@@ -326,7 +421,7 @@ async def build_agent_graph(
                 )
             )
 
-        return {
+        updates: dict[str, Any] = {
             "messages": tool_messages,
             "tool_call_count": count,
             "tool_traces": [
@@ -334,6 +429,17 @@ async def build_agent_graph(
                 *traces,
             ],
         }
+
+        if grounded_response is not None:
+            updates["messages"] = [
+                *tool_messages,
+                AIMessage(content=grounded_response),
+            ]
+
+            updates["final_response"] = grounded_response
+            updates["stop_reason"] = "completed"
+
+        return updates
 
     def route_after_reason(
         state: AgentState,
@@ -419,39 +525,78 @@ async def build_agent_graph(
 async def run_agent(
     access_token: str,
     user_message: str,
+    *,
+    history: Sequence[BaseMessage] | None = None,
+    context: ConversationContext | None = None,
 ) -> AgentState:
 
-    message = user_message.strip()
+    initial_state = build_initial_state(
+        user_message,
+        history=history,
+        secrets=(access_token,),
+    )
 
-    if not message:
-        raise ValueError(
-            "User message cannot be empty"
+    previous_context = context or ConversationContext()
+
+    initial_state["previous_recommendation_ids"] = [
+        item.dish_id
+        for item in previous_context.recent_recommendations
+    ]
+
+    effective_context = previous_context
+
+    preference_messages = (
+        initial_state["messages"]
+        if context is None
+        else initial_state["messages"][-1:]
+    )
+
+    try:
+        for message in preference_messages:
+            if (
+                isinstance(message, HumanMessage)
+                and isinstance(message.content, str)
+            ):
+                effective_context = apply_user_preferences(
+                    effective_context,
+                    message.content,
+                )
+
+    except PreferenceMemoryError as exc:
+        initial_state["conversation_context"] = previous_context
+
+        initial_state["stop_reason"] = "clarification_required"
+
+        initial_state["final_response"] = (
+            f"{exc}. Please restate your complete request "
+            "with all dietary and allergy restrictions."
         )
 
-    if len(message) > MAX_USER_MESSAGE_CHARS:
-        raise ValueError(
-            "User message is too long"
+        return initial_state
+
+    except ValidationError:
+        initial_state["conversation_context"] = previous_context
+
+        initial_state["stop_reason"] = "clarification_required"
+
+        initial_state["final_response"] = (
+            "Please clarify your complete food request "
+            "and its preference limits."
         )
+
+        return initial_state
+
+    initial_state["conversation_context"] = effective_context
 
     settings = get_settings()
-
-    initial_state: AgentState = {
-        "messages": [
-            HumanMessage(content=message)
-        ],
-        "iteration_count": 0,
-        "tool_call_count": 0,
-        "tool_traces": [],
-        "final_response": "",
-        "stop_reason": None,
-    }
 
     async with open_twiggy_mcp_client(
         access_token
     ) as client:
 
         graph = await build_agent_graph(
-            client
+            client,
+            context=effective_context,
         )
 
         result = await graph.ainvoke(
@@ -463,5 +608,12 @@ async def run_agent(
                 ),
             },
         )
+
+    result["conversation_context"] = effective_context
+
+    result["final_response"] = sanitize_text(
+        result["final_response"],
+        secrets=(access_token,),
+    )
 
     return result

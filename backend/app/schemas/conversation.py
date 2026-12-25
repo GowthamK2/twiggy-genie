@@ -103,6 +103,20 @@ class ConversationContext(BaseModel):
         "Pune",
     ] | None = None
 
+    needs_clarification: bool = False
+
+    min_spice: int = Field(
+        default=0,
+        ge=0,
+        le=5,
+    )
+
+    max_eta_minutes: int | None = Field(
+        default=None,
+        ge=1,
+        le=180,
+    )
+
     restrictions: ConversationRestrictions = Field(
         default_factory=ConversationRestrictions,
     )
@@ -176,3 +190,21 @@ class StoredMessage(BaseModel):
 
     role: MessageRole
     payload: dict[str, Any]
+
+
+
+class ChatExecutionMetrics(BaseModel):
+    iteration_count: int = Field(ge=0)
+    tool_call_count: int = Field(ge=0)
+    stop_reason: str
+
+
+class ChatResponse(BaseModel):
+    conversation: ConversationResponse
+    response: str
+    execution: ChatExecutionMetrics
+
+    recommendations: list[RecentRecommendation] = Field(
+        default_factory=list,
+        max_length=20,
+    )

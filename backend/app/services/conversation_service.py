@@ -125,6 +125,8 @@ def create_conversation(
     db: Session,
     user: User,
     request: ConversationCreate,
+    *,
+    commit: bool = True,
 ) -> ConversationResponse:
 
     try:
@@ -147,7 +149,8 @@ def create_conversation(
             conversation,
         )
 
-        db.commit()
+        if commit:
+            db.commit()
 
         return response
 
