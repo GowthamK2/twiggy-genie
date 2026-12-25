@@ -284,3 +284,33 @@ Unit tests verify individual components. Integration tests verify their combined
 Independent database sessions and synchronized request submission were used to verify duplicate placement prevention.
 
 Five repeated runs passed. These results increase confidence but do not prove universal exactly-once processing.
+
+## Milestone 5 — MCP Engineering Concepts
+
+### Model Context Protocol
+
+MCP provides a standardized interface through which AI assistants discover and execute tools exposed by an external application.
+
+### Streamable HTTP
+
+The remote MCP transport allows clients to communicate with the server over HTTP without importing its internal Python implementation.
+
+### Structured Tool Contracts
+
+Pydantic schemas define typed tool arguments and responses, allowing assistants to discover supported operations and interpret structured results.
+
+### Request-Scoped Authentication
+
+ContextVar maintains authenticated identity within the request execution context instead of relying on a shared global user variable.
+
+### Defense in Depth
+
+Both the MCP server and Commerce API validate authentication. Business rules are enforced independently of the language model.
+
+### Confirmation Security
+
+A confirmation identifier does not establish user consent. Placement requires independently recorded approval, matching checkout state, valid expiry and atomic confirmation consumption.
+
+### Concurrent Verification
+
+Independent MCP sessions were used to exercise overlapping requests and verify that authenticated user identities remained isolated during the tested operations.

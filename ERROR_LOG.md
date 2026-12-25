@@ -249,3 +249,21 @@ Exact individual rule codes were not captured.
 All 47 cart integration tests passed on the first
 functional execution. No functional failures recorded.
 
+## Milestone 5 — Uvicorn Port Binding Conflict
+
+**Error:** WinError 10048 — Only one usage of each socket address is normally permitted.
+
+**Root cause:** An existing Uvicorn process was already listening on port 8001.
+
+**Resolution:**
+
+1. Identified the listening process using Get-NetTCPConnection.
+2. Verified its command line using Get-CimInstance.
+3. Stopped the confirmed Twiggy Genie process.
+4. Verified that the port was released.
+5. Set the application PORT environment variable to 8001.
+6. Restarted Uvicorn with automatic development reload.
+
+**Learning:** Environment variables belong to the process environment. Changing a variable in another terminal does not update an already-running server.
+
+**Status:** Resolved and verified through subsequent successful MCP requests.

@@ -398,3 +398,31 @@ Verified backend tests: 562 passing.
 - [ ] Dataset intent evaluations
 - [ ] Deployment and submission
 - [ ] Project walkthrough and interview preparation
+## Milestone 5 — MCP Progress
+
+- [x] SDK compatibility verification
+- [ ] Evaluation token endpoint — exact contract pending
+- [x] Authenticated Streamable HTTP transport
+- [x] Commerce API adapter core execution
+- [x] Restaurant discovery and menu tools
+- [x] Cart tools — core add and view operations verified
+- [x] Checkout and order tools
+- [x] Real MCP ordering lifecycle verification
+- [x] Concurrent identity isolation verification
+- [x] High-value double approval verification
+- [ ] Additional cart editing and adapter error-handling tests
+- [ ] External assistant interoperability verification
+
+Core MCP implementation is functionally verified. Remaining compatibility and evaluation requirements are tracked separately.
+
+### Current Verification Baseline
+
+- Pytest: 576 passed
+- MCP lifecycle: 18/18 checkpoints passed
+- MCP security: 12/12 checkpoints passed
+- Mandatory MCP tools: 8/8 verified
+- Dataset evaluation: 0/40 intents executed
+
+### Next Milestone
+
+M6 — LangGraph AI Agent and natural-language tool orchestration.

@@ -4,12 +4,16 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.responses import JSONResponse
+from starlette.routing import Route
+from starlette.types import Receive, Scope, Send
 
 from backend.app.api.health import HealthResponse, health_check
 from backend.app.api.router import api_router
 from backend.app.core.config import get_settings
 from backend.app.core.exceptions import register_exception_handlers
 from backend.app.core.logging import configure_logging, get_logger
+from backend.app.mcp.server import create_mcp_runtime
 
 settings = get_settings()
 
@@ -33,9 +37,28 @@ async def lifespan(
         settings.app_env,
     )
 
-    yield
+    runtime = create_mcp_runtime()
 
-    logger.info("Twiggy Genie shutting down")
+    async with runtime.server.session_manager.run():
+        application.state.mcp_runtime = runtime
+
+        logger.info(
+            "MCP session manager started"
+        )
+
+        try:
+            yield
+
+        finally:
+            application.state.mcp_runtime = None
+
+            logger.info(
+                "MCP session manager shutting down"
+            )
+
+    logger.info(
+        "Twiggy Genie shutting down"
+    )
 
 
 app = FastAPI(
@@ -64,6 +87,7 @@ app.include_router(
     api_router,
     prefix=settings.api_prefix,
 )
+
 register_exception_handlers(app)
 
 
@@ -84,3 +108,66 @@ def root() -> dict[str, str]:
 )
 def root_health() -> HealthResponse:
     return health_check()
+
+
+class MCPEndpoint:
+    async def __call__(
+        self,
+        scope: Scope,
+        receive: Receive,
+        send: Send,
+    ) -> None:
+        application = scope["app"]
+
+        runtime = getattr(
+            application.state,
+            "mcp_runtime",
+            None,
+        )
+
+        if runtime is None:
+            response = JSONResponse(
+                status_code=503,
+                content={
+                    "error": {
+                        "code": "MCP_UNAVAILABLE",
+                        "message": (
+                            "MCP service is unavailable"
+                        ),
+                    }
+                },
+            )
+
+            await response(
+                scope,
+                receive,
+                send,
+            )
+
+            return
+
+        internal_scope = dict(scope)
+
+        internal_scope["path"] = "/"
+        internal_scope["raw_path"] = b"/"
+        internal_scope["root_path"] = ""
+
+        await runtime.application(
+            internal_scope,
+            receive,
+            send,
+        )
+
+
+app.router.routes.append(
+    Route(
+        "/mcp",
+        endpoint=MCPEndpoint(),
+        methods=[
+            "GET",
+            "POST",
+            "DELETE",
+        ],
+        name="mcp",
+    )
+)

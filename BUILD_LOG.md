@@ -353,3 +353,35 @@ Database assertions verified that the confirmation was consumed, the cart was ma
 - Approval rate limiting remains pending.
 - Order status simulation currently synchronizes on request rather than through live push events.
 - Evaluation token compatibility and natural-language intent evaluations remain pending.
+
+
+## Milestone 5 — Authenticated Remote MCP Server
+
+### Implementation
+
+- Integrated the official Python MCP SDK.
+- Implemented Streamable HTTP transport at `/mcp`.
+- Added request-scoped JWT bearer authentication.
+- Implemented a Commerce API adapter that forwards authenticated requests.
+- Registered all eight mandatory commerce tools with typed inputs and structured outputs.
+- Reused deterministic Commerce API safety rules.
+- Excluded unnecessary restaurant descriptions from MCP responses to reduce prompt injection exposure.
+- Kept trusted checkout approval outside the MCP tool layer.
+- Added real MCP client verification scripts.
+
+### Verification Results
+
+- Automated pytest regression: 576 passed.
+- Ordering lifecycle verification: 18/18 checkpoints passed.
+- MCP security verification: 12/12 checkpoints passed.
+- Concurrent identity isolation: 10 repeated rounds passed.
+- Mandatory MCP tools: 8/8 functionally verified.
+
+### Pending Work
+
+- Evaluation token endpoint contract.
+- External AI assistant interoperability and OAuth discovery.
+- Trusted frontend checkout approval.
+- Natural-language agent orchestration.
+- Additional MCP error-handling and cart-editing edge cases.
+- Dataset evaluation intents and production deployment.
