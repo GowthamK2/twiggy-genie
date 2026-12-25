@@ -241,3 +241,46 @@ backend code must enforce ordering restrictions.
 The AI model is not the authority for deciding whether
 an unsafe cart mutation is permitted.
 
+
+
+## Milestone 4 — Checkout Security and Transaction Integrity
+
+### Snapshot integrity
+
+Canonical JSON provides a deterministic representation of checkout data. SHA-256 identifies changes to the approved snapshot, including cart items, quantities, prices, delivery address and safety restrictions.
+
+A snapshot hash is an integrity comparison mechanism, not independent proof of user consent.
+
+### Confirmation lifecycle
+
+Pending → Approved → Consumed
+
+Pending and approved confirmations can also be revoked. Expiration is enforced using the stored expiration timestamp.
+
+### Explicit approval
+
+The backend requires password reauthentication through a separate trusted approval endpoint. An ordinary confirmation ID or an LLM-generated approval statement is insufficient.
+
+### Pessimistic locking
+
+PostgreSQL SELECT FOR UPDATE locks relevant rows during conflicting transactions. This helps prevent two concurrent placement requests from consuming the same confirmation.
+
+### Defense in depth
+
+Order placement combines authentication, ownership checks, confirmation validation, snapshot comparison, deterministic safety checks, database locks and unique constraints.
+
+### Atomicity
+
+Order creation, order item insertion, confirmation consumption and cart status changes execute within one database transaction.
+
+Fault injection verified that a failed transaction leaves the cart active, the confirmation approved and no order persisted.
+
+### Integration versus unit testing
+
+Unit tests verify individual components. Integration tests verify their combined behavior using actual API requests and PostgreSQL.
+
+### Concurrency testing
+
+Independent database sessions and synchronized request submission were used to verify duplicate placement prevention.
+
+Five repeated runs passed. These results increase confidence but do not prove universal exactly-once processing.

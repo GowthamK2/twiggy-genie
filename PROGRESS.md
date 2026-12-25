@@ -357,3 +357,44 @@ Date: 2026-12-25
 - Evaluation token endpoint.
 - MCP server and agent integration.
 
+
+## Milestone 4 — Secure Checkout Backend
+
+Status: Implementation and planned backend tests completed. Git commit pending.
+
+- [x] Checkout and order schemas
+- [x] Checkout snapshot generation
+- [x] Confirmation lifecycle
+- [x] Trusted approval backend
+- [x] Atomic order placement
+- [x] Order lifecycle simulation
+- [x] Checkout and order REST APIs
+- [x] Sequential integration tests
+- [x] Concurrent placement test
+- [x] Five repeated concurrency verification runs
+- [x] Synthetic test user cleanup
+- [x] Full backend regression
+- [x] Ruff validation
+- [ ] Git commit and push
+
+Verified backend tests: 562 passing.
+
+### Upcoming milestones
+
+- [ ] Evaluation token endpoint
+- [ ] Authenticated remote MCP server
+- [ ] Eight required MCP tools
+- [ ] Real MCP client integration
+- [ ] LangGraph conversational agent
+- [ ] React frontend
+- [ ] Trusted user approval interface
+- [ ] Streaming and readable tool traces
+- [ ] Preference memory
+- [ ] Live order tracking
+- [ ] Voice input and output
+- [ ] Hinglish support
+- [ ] Secure group ordering
+- [ ] Time and weather recommendations
+- [ ] Dataset intent evaluations
+- [ ] Deployment and submission
+- [ ] Project walkthrough and interview preparation

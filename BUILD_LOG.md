@@ -309,3 +309,47 @@ Verification:
 
 Next milestone: secure checkout and order placement.
 
+## Milestone 4 — Secure Checkout and Order Management
+
+### Implementation completed
+
+- Typed checkout, approval and order schemas.
+- Deterministic checkout snapshots using canonical JSON and SHA-256.
+- User-bound, cart-bound and address-bound confirmation IDs.
+- Ten-minute confirmation expiration.
+- Explicit password-based approval authorization.
+- Two sequential approvals for orders above INR 2,000.
+- Single-use confirmation consumption.
+- Atomic order placement with PostgreSQL row locking.
+- Historical order item and delivery address snapshots.
+- Time-based order status simulation.
+- Order history, tracking and cancellation APIs.
+- Structured checkout error handling.
+- End-to-end checkout integration tests.
+- Independent-session concurrent placement verification.
+
+### Verification results
+
+| Verification | Result |
+|---|---|
+| Checkout integration tests | 36 passed |
+| Concurrent placement test | 1 passed |
+| Repeated concurrency runs | 5/5 passed |
+| Full backend regression | 562 passed |
+| Full regression duration | 28.97 seconds |
+| Ruff violations | 0 |
+| Remaining concurrency test users | 0 |
+
+### Concurrency verification
+
+Two concurrent placement requests using the same approved confirmation produced exactly one successful order and one HTTP 409 conflict in the tested scenario.
+
+Database assertions verified that the confirmation was consumed, the cart was marked ordered and exactly one order was persisted.
+
+### Remaining limitations
+
+- Concurrent request submission does not prove every possible transaction interleaving is safe.
+- Trusted approval UI and external MCP approval integration remain pending.
+- Approval rate limiting remains pending.
+- Order status simulation currently synchronizes on request rather than through live push events.
+- Evaluation token compatibility and natural-language intent evaluations remain pending.
