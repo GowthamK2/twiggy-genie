@@ -213,3 +213,53 @@ Concurrent address operations are not yet tested.
 Coordinates are client supplied and not geocoded.
 Profile and address changes must be revalidated at checkout.
 JWT revocation and rate limiting remain pending.
+
+## Commerce Search and ETA
+
+### Deterministic Search
+
+The backend enforces dietary, allergen, price and
+availability restrictions independently of the LLM.
+
+### Dietary Restrictions
+
+Requested dietary permissions are intersected with
+stored profile permissions. Jain requirements are
+enforced through the jain_friendly field.
+
+### Allergen Restrictions
+
+Stored and requested allergens are combined using
+set union. PostgreSQL ARRAY overlap excludes
+dishes containing declared prohibited allergens.
+
+### Search Budget
+
+The stricter of the stored default budget and
+requested maximum dish price is applied.
+
+Final cart totals require independent validation.
+
+### Delivery ETA
+
+ETA consists of preparation time and estimated
+travel time.
+
+Simulation assumptions:
+- Earth radius: 6371 km.
+- Road distance multiplier: 1.3.
+- Average delivery speed: 25 km/h.
+- Minimum travel time: 5 minutes.
+
+No ETA is fabricated when a delivery address
+is unavailable.
+
+### Limitations
+
+- No live traffic or routing integration.
+- No real-world cross-contamination verification.
+- Availability uses the dataset is_open flag.
+- ETA filtering and sorting currently run in Python.
+- Raw catalogue descriptions are untrusted content.
+- Cart and checkout safety require revalidation.
+- Evaluation token contract remains unconfirmed.

@@ -242,3 +242,41 @@ Pending:
 - Evaluation token contract confirmation.
 - Concurrent mutation testing.
 - Deployment security hardening.
+
+## Commerce Search Engine
+
+Date: 2026-12-25
+
+Implemented:
+- Haversine geographical distance calculation.
+- Simulated delivery travel time and ETA.
+- Restaurant and dish search schemas.
+- SQLAlchemy catalogue queries.
+- PostgreSQL ARRAY overlap allergen filtering.
+- Diet restriction intersection.
+- Effective search budget calculation.
+- Address-aware delivery estimates.
+- Restaurant and menu API endpoints.
+- Authentication and ownership enforcement.
+
+Verified:
+- ETA unit tests: 15 passed in 0.14 seconds.
+- Catalogue integration tests: 38 passed in 6.26 seconds.
+- Full regression suite: 288 passed in 28.61 seconds.
+- Ruff: all checks passed.
+
+Actual catalogue observations:
+- Chennai restaurants: 20.
+- Open Chennai restaurants: 19.
+- Eligible spicy vegetarian dishes under INR 300,
+  excluding peanut: 64.
+- Original restaurant and dish IDs preserved.
+
+Database state:
+- Users: 1
+- Addresses: 0
+- Restaurants: 120
+- Dishes: 3000
+- Orders: 0
+
+All temporary integration test records rolled back.

@@ -195,3 +195,21 @@ foreign keys, prices and allergen information.
 10. Transaction savepoints and test rollback.
 11. Real database integration testing.
 12. Foreign key integrity and deletion restrictions.
+
+## Commerce Search Concepts
+
+1. Haversine distance and spherical geometry.
+2. Deterministic delivery ETA estimation.
+3. Immutable dataclasses.
+4. SQLAlchemy dynamic query construction.
+5. SQL joins between restaurants and dishes.
+6. PostgreSQL ARRAY overlap operations.
+7. Set intersection for dietary permissions.
+8. Set union for allergen restrictions.
+9. Decimal arithmetic for monetary values.
+10. Filtering before pagination.
+11. Stable sorting and deterministic tie-breakers.
+12. FastAPI query parameter models.
+13. Service layer and API layer separation.
+14. Resource ownership validation.
+15. Real PostgreSQL integration testing.

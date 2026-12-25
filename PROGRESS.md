@@ -285,3 +285,33 @@ Status: Completed and integration tested
 - [ ] Confirmation invalidation after profile changes
 
 Next: Evaluation token API and Commerce API.
+
+## Milestone 3.1 — Commerce Search Engine
+
+Status: Completed and integration tested
+
+- [x] Haversine distance calculation
+- [x] Deterministic delivery ETA estimation
+- [x] Commerce request and response schemas
+- [x] Restaurant search and availability filtering
+- [x] Restaurant details endpoint
+- [x] Menu filtering
+- [x] Cross-restaurant dish search
+- [x] Diet restriction intersection
+- [x] Allergen restriction union
+- [x] Search budget enforcement
+- [x] Jain dietary validation
+- [x] Sorting and pagination
+- [x] Delivery address ownership validation
+- [x] ETA filtering
+- [x] Authentication enforcement
+- [x] ETA unit tests: 15 passed
+- [x] Catalogue integration tests: 38 passed
+- [x] Full regression suite: 288 passed
+- [x] Database rollback verified
+
+Next:
+- Reusable deterministic food safety engine
+- Cart management and pricing
+- Secure order confirmation
+- Order lifecycle
