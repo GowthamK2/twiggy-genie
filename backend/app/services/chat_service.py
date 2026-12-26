@@ -181,6 +181,25 @@ async def process_chat(
                 "by the catalogue."
             )
 
+        elif not history and re.fullmatch(
+            r"(?:please\\s+)?(?:something|anything)\\s+"
+            r"(?:nice|good|tasty)(?:\\s+please)?[.!?]?",
+            request.message.strip(),
+            flags=re.IGNORECASE,
+        ):
+            result = build_initial_state(
+                request.message,
+                history=history,
+                secrets=(access_token,),
+            )
+
+            result["conversation_context"] = context
+            result["stop_reason"] = "clarifying_question"
+            result["final_response"] = (
+                "What would you prefer: a snack, "
+                "a main meal, or a dessert?"
+            )
+
         else:
             result = await run_agent(
                 access_token,
@@ -280,6 +299,11 @@ async def process_chat(
         ]["content"]
 
         execution = ChatExecutionMetrics(
+            input_tokens=result.get("input_tokens", 0),
+            output_tokens=result.get("output_tokens", 0),
+            model_calls_with_usage=result.get(
+                "model_calls_with_usage", 0
+            ),
             iteration_count=result["iteration_count"],
             tool_call_count=result["tool_call_count"],
             stop_reason=stop_reason,

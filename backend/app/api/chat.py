@@ -1,3 +1,7 @@
+import asyncio
+import json
+import logging
+from contextlib import suppress
 from typing import Annotated
 
 import httpx
@@ -7,12 +11,17 @@ from fastapi import (
     HTTPException,
     Response,
 )
+from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials
 from google.genai.errors import APIError as GeminiAPIError
 from groq import APIError as GroqAPIError
 from mcp.shared.exceptions import McpError
 
 from backend.app.agent.mcp_client import MCPClientError
+from backend.app.agent.stream_events import (
+    ChatEvent,
+    chat_event_sink,
+)
 from backend.app.schemas.conversation import (
     ChatRequest,
     ChatResponse,
@@ -206,3 +215,130 @@ async def send_chat_message(
     response.headers["Cache-Control"] = "no-store"
 
     return result
+
+@router.post("/stream")
+async def stream_chat_message(
+    request: ChatRequest,
+    db: DatabaseSession,
+    user: CurrentUser,
+    credentials: BearerCredentials,
+) -> StreamingResponse:
+    """Stream authenticated chat execution events."""
+
+    if credentials is None:
+        raise unauthorized()
+
+    async def events():
+        queue: asyncio.Queue[ChatEvent] = asyncio.Queue()
+
+        async def execute():
+            sink_token = chat_event_sink.set(
+                queue.put_nowait
+            )
+
+            try:
+                result = await send_chat_message(
+                    request,
+                    Response(),
+                    db,
+                    user,
+                    credentials,
+                )
+
+            except HTTPException as exc:
+                queue.put_nowait(
+                    (
+                        "error",
+                        {
+                            "status": exc.status_code,
+                            "message": str(exc.detail),
+                        },
+                    )
+                )
+
+            except Exception as exc: # noqa: BLE001
+                logging.getLogger(__name__).error(
+                    "Streaming chat failed: %s",
+                    type(exc).__name__,
+                )
+
+                queue.put_nowait(
+                    (
+                        "error",
+                        {
+                            "status": 500,
+                            "message": (
+                                "The assistant encountered an error. "
+                                "Check your conversation before retrying."
+                            ),
+                        },
+                    )
+                )
+
+            else:
+                # Stream only the verified, persisted public reply.
+                for start in range(
+                    0, len(result.response), 160
+                ):
+                    queue.put_nowait(
+                        (
+                            "message_delta",
+                            {
+                                "text": result.response[
+                                    start:start + 160
+                                ]
+                            },
+                        )
+                    )
+
+                queue.put_nowait(
+                    (
+                        "final",
+                        result.model_dump(mode="json"),
+                    )
+                )
+
+            finally:
+                chat_event_sink.reset(sink_token)
+
+        task = asyncio.create_task(execute())
+
+        try:
+            yield 'event: status\ndata: {"phase":"started"}\n\n'
+
+            while True:
+                try:
+                    event, data = await asyncio.wait_for(
+                        queue.get(),
+                        timeout=10,
+                    )
+
+                except TimeoutError:
+                    yield ": keep-alive\n\n"
+                    continue
+
+                content = json.dumps(
+                    data,
+                    ensure_ascii=False,
+                )
+
+                yield f"event: {event}\ndata: {content}\n\n"
+
+                if event in {"final", "error"}:
+                    break
+
+        finally:
+            if not task.done():
+                task.cancel()
+
+            with suppress(asyncio.CancelledError):
+                await task
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-store",
+            "X-Accel-Buffering": "no",
+        },
+    )

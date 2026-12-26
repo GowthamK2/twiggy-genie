@@ -26,6 +26,10 @@ class AgentState(TypedDict):
 
     tool_traces: list[ToolTrace]
 
+    input_tokens: NotRequired[int]
+    output_tokens: NotRequired[int]
+    model_calls_with_usage: NotRequired[int]
+
     final_response: str
 
     stop_reason: str | None

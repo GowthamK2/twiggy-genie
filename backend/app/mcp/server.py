@@ -1,9 +1,12 @@
 
 from dataclasses import dataclass
+from os import getenv
 
 from mcp.server.fastmcp import FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
 from starlette.types import ASGIApp
 
+from backend.app.core.config import get_settings
 from backend.app.mcp.auth import (
     MCPBearerAuthMiddleware,
 )
@@ -26,6 +29,43 @@ class MCPRuntime:
 
 def create_mcp_runtime() -> MCPRuntime:
     """Create a fresh authenticated MCP runtime."""
+
+    settings = get_settings()
+
+    public_host = (
+        settings.mcp_public_host
+        or getenv("RAILWAY_PUBLIC_DOMAIN", "")
+    ).strip().lower()
+
+    allowed_hosts = [
+        "localhost",
+        "localhost:*",
+        "127.0.0.1",
+        "127.0.0.1:*",
+        "[::1]",
+        "[::1]:*",
+    ]
+
+    allowed_origins = [
+        "http://localhost:*",
+        "http://127.0.0.1:*",
+        "http://[::1]:*",
+    ]
+
+    if public_host:
+        if any(char in public_host for char in "/:* "):
+            raise ValueError(
+                "MCP public host must contain only a hostname"
+            )
+
+        allowed_hosts.extend([
+            public_host,
+            f"{public_host}:443",
+        ])
+
+        allowed_origins.append(
+            f"https://{public_host}"
+        )
 
     server = FastMCP(
         name="Twiggy Genie",
@@ -53,6 +93,11 @@ def create_mcp_runtime() -> MCPRuntime:
         stateless_http=True,
         json_response=True,
         streamable_http_path="/",
+        transport_security=TransportSecuritySettings(
+            enable_dns_rebinding_protection=True,
+            allowed_hosts=allowed_hosts,
+            allowed_origins=allowed_origins,
+        ),
     )
 
     register_discovery_tools(server)

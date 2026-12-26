@@ -219,6 +219,16 @@ def search_dishes(
         )
     )
 
+    # Explicit nonveg searches must return nonveg dishes only.
+    # This further narrows the existing safety policy.
+    if (
+        params.diet == "nonveg"
+        and "nonveg" in allowed_types
+    ):    
+        statement = statement.where(
+            Dish.veg_type == "nonveg"
+        )
+
     if params.restaurant_id:
         get_restaurant(db, params.restaurant_id)
 

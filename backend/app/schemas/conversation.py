@@ -216,6 +216,10 @@ class StoredMessage(BaseModel):
 
 
 class ChatExecutionMetrics(BaseModel):
+    input_tokens: int = Field(default=0, ge=0)
+    output_tokens: int = Field(default=0, ge=0)
+    model_calls_with_usage: int = Field(default=0, ge=0)
+
     iteration_count: int = Field(ge=0)
     tool_call_count: int = Field(ge=0)
     stop_reason: str

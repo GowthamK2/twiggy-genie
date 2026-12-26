@@ -1,9 +1,11 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 from starlette.types import Receive, Scope, Send
@@ -94,7 +96,18 @@ app.include_router(eval_router)
 register_exception_handlers(app)
 
 
-@app.get("/", tags=["Application"])
+frontend_dist = (
+    Path(__file__).resolve().parents[2]
+    / "frontend"
+    / "dist"
+)
+
+serve_frontend = (
+    settings.app_env == "production"
+    and (frontend_dist / "index.html").is_file()
+)
+
+
 def root() -> dict[str, str]:
     return {
         "name": settings.app_name,
@@ -102,6 +115,15 @@ def root() -> dict[str, str]:
         "status": "running",
         "documentation": "/docs",
     }
+
+
+if not serve_frontend:
+    app.add_api_route(
+        "/",
+        root,
+        methods=["GET"],
+        tags=["Application"],
+    )
 
 
 @app.get(
@@ -174,3 +196,14 @@ app.router.routes.append(
         name="mcp",
     )
 )
+
+# Keep this mount after API and MCP routes.
+if serve_frontend:
+    app.mount(
+        "/",
+        StaticFiles(
+            directory=frontend_dist,
+            html=True,
+        ),
+        name="frontend",
+    )

@@ -8,7 +8,7 @@ from pydantic_settings import (
     BaseSettings,
     SettingsConfigDict,
 )
-from sqlalchemy import URL
+from sqlalchemy import URL, make_url
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -53,6 +53,11 @@ class Settings(BaseSettings):
     )
 
     # PostgreSQL configuration
+
+    database_dsn: SecretStr = Field(
+        default=SecretStr(""),
+        validation_alias="DATABASE_URL",
+    )
 
     postgres_db: str = "twiggy_genie"
     postgres_user: str = "twiggy_user"
@@ -109,9 +114,25 @@ class Settings(BaseSettings):
     # Remote MCP configuration
 
     mcp_server_url: str = ""
+    mcp_public_host: str = ""
 
     @property
     def database_url(self) -> URL:
+        dsn = self.database_dsn.get_secret_value().strip()
+
+        if dsn:
+            url = make_url(dsn)
+
+            if url.get_backend_name() not in (
+                "postgresql",
+                "postgres",
+            ):
+                raise ValueError("PostgreSQL database required")
+
+            return url.set(
+                drivername="postgresql+psycopg"
+            )
+
         return URL.create(
             drivername="postgresql+psycopg",
             username=self.postgres_user,

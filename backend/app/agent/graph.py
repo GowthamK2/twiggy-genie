@@ -39,6 +39,7 @@ from backend.app.agent.state import (
     AgentState,
     ToolTrace,
 )
+from backend.app.agent.stream_events import emit_chat_event
 from backend.app.agent.tool_registry import (
     build_llm_tool_definitions,
 )
@@ -247,6 +248,24 @@ async def build_agent_graph(
 
             return updates
 
+        if response.usage_metadata:
+            usage = response.usage_metadata
+
+            updates["input_tokens"] = (
+                state.get("input_tokens", 0)
+                + usage["input_tokens"]
+            )
+
+            updates["output_tokens"] = (
+                state.get("output_tokens", 0)
+                + usage["output_tokens"]
+            )
+
+            updates["model_calls_with_usage"] = (
+                state.get("model_calls_with_usage", 0)
+                + 1
+            )
+
         if response.invalid_tool_calls:
             updates["stop_reason"] = (
                 "invalid_tool_calls"
@@ -364,10 +383,27 @@ async def build_agent_graph(
                     if plan is not None:
                         arguments = plan.arguments
 
+                    emit_chat_event(
+                        "tool_started",
+                        tool_name=name,
+                    )
+
+                    tool_started = perf_counter()
+
                     payload = await execute_discovery_tool(
                         client,
                         name,
                         arguments,
+                    )
+
+                    emit_chat_event(
+                        "tool_finished",
+                        tool_name=name,
+                        success=payload.get("success") is True,
+                        latency_ms=round(
+                            (perf_counter() - tool_started) * 1000,
+                            2,
+                        ),
                     )
 
                     if plan is not None:

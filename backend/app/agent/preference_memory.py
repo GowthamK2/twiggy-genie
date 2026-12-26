@@ -115,6 +115,13 @@ BUDGET_PATTERNS = (
         rf"\s+{AMOUNT}\s+rupees?\b",
         re.IGNORECASE,
     ),
+    re.compile(
+        rf"\b(?:under|below|within|up\s+to|"
+        rf"less\s+than|at\s+most)\s+{AMOUNT}"
+        r"(?=\s*(?:$|[.!?,;]|"
+        r"\b(?:that|and|without|with|no|please)\b))",
+        re.IGNORECASE,
+    ),
 )
 
 ETA_PATTERN = re.compile(

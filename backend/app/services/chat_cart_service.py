@@ -544,6 +544,18 @@ def process_cart_turn(
                 }
             )
 
+        elif (
+            intent.kind in ("update_quantity", "swap_less_spicy")
+            and conversation_id is None
+        ):
+            cart = view_cart(db, locked_user)
+            stop_reason = "clarification_required"
+
+            final_response = (
+                "Which dish would you like to change? "
+                "Please select a dish first."
+            )
+
         elif intent.kind in ("update_quantity", "swap_less_spicy"):
             if (
                 conversation_id is None
