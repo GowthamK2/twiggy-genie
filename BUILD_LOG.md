@@ -406,3 +406,28 @@ Validation:
 - Same-conversation concurrent updates: conflict protection tested.
 - Independent conversations: concurrent execution tested.
 - No cart mutations or orders during discovery verification.
+
+## Step 7 - Trusted Conversational Cart Execution
+
+Completed:
+- Deterministic cart intent resolution.
+- Verified ordinal, dish ID and quantity selection.
+- Structured chat cart responses.
+- Client conversation version validation.
+- Atomic cart and conversation persistence.
+- Catalogue price and delivery preference revalidation.
+- Sequential and concurrent replay protection.
+- Concurrent aggregate budget enforcement.
+- LLM-free execution of supported cart commands.
+
+Verification:
+- 46 additional automated tests.
+- 832 total tests passed.
+- All three concurrent cart mutation scenarios passed.
+- Ruff passed.
+- Alembic reported no schema drift.
+
+Architecture:
+Internal trusted cart commands use shared commerce services
+within a PostgreSQL transaction. External MCP tools remain
+unchanged.

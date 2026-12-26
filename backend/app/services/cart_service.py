@@ -429,7 +429,11 @@ def add_cart_item(
     db: Session,
     user: User,
     request: AddCartItemRequest,
+    *,
+    commit: bool = True,
 ) -> CartResponse:
+    """Add an item, optionally deferring commit to the caller."""
+
     try:
         user = lock_user(db, user)
 
@@ -521,7 +525,8 @@ def add_cart_item(
             cart,
         )
 
-        db.commit()
+        if commit:
+            db.commit()
 
         return response
 

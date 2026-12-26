@@ -436,6 +436,7 @@ async def build_agent_graph(
                 AIMessage(content=grounded_response),
             ]
 
+            updates["grounded_response_generated"] = True
             updates["final_response"] = grounded_response
             updates["stop_reason"] = "completed"
 

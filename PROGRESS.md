@@ -449,3 +449,21 @@ Known limitations:
 - The internal chat agent does not support commerce mutations yet.
 
 Next milestone: Secure agent-assisted ordering.
+
+## Step 7 - Conversational Cart
+
+Status: COMPLETE
+
+- [x] Trusted cart intent resolver
+- [x] Verified recommendation selection
+- [x] Quantity validation
+- [x] Deferred cart commits
+- [x] Conversation version enforcement
+- [x] Structured cart response
+- [x] Atomic chat cart execution
+- [x] Safety and delivery preference validation
+- [x] Replay protection
+- [x] Concurrent mutation tests
+- [x] Full regression verification: 832 passed
+
+Next: Step 8 - Conversational Checkout and Trusted Order Approval

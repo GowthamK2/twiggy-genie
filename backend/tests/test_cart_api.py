@@ -18,7 +18,11 @@ from backend.app.models import (
     Dish,
     OrderConfirmation,
     Restaurant,
+    User,
 )
+from backend.app.schemas.cart import AddCartItemRequest
+from backend.app.security.tokens import decode_access_token
+from backend.app.services.cart_service import add_cart_item
 
 CART = "/api/v1/cart"
 ITEMS = f"{CART}/items"
@@ -1137,3 +1141,88 @@ def test_high_value_requires_two_approvals(
 
     assert Decimal(data["total"]) > 2000
     assert data["required_approvals"] == 2
+
+def test_deferred_cart_add_can_rollback(
+    db,
+    headers,
+    safe_dish,
+):
+    token = headers["Authorization"].split()[1]
+
+    user_id = decode_access_token(token)
+
+    user = db.get(User, user_id)
+
+    assert user is not None
+
+    response = add_cart_item(
+        db,
+        user,
+        AddCartItemRequest(
+            dish_id=safe_dish.id,
+            quantity=1,
+            diet="veg",
+            max_total=300,
+        ),
+        commit=False,
+    )
+
+    assert response.item_count == 1
+    assert response.cart_id is not None
+
+    db.rollback()
+
+    remaining = db.scalar(
+        select(Cart.id).where(
+            Cart.user_id == user_id
+        )
+    )
+
+    assert remaining is None
+
+
+def test_deferred_cart_add_can_commit(
+    db,
+    client,
+    headers,
+    safe_dish,
+):
+    token = headers["Authorization"].split()[1]
+
+    user_id = decode_access_token(token)
+
+    user = db.get(User, user_id)
+
+    assert user is not None
+
+    dish_id = safe_dish.id
+
+    response = add_cart_item(
+        db,
+        user,
+        AddCartItemRequest(
+            dish_id=dish_id,
+            quantity=1,
+            diet="veg",
+            max_total=300,
+        ),
+        commit=False,
+    )
+
+    assert response.item_count == 1
+
+    db.commit()
+
+    persisted = get_cart(
+        client,
+        headers,
+    )
+
+    assert len(persisted["items"]) == 1
+
+    assert (
+        persisted["items"][0]["dish_id"]
+        == dish_id
+    )
+
+    assert persisted["items"][0]["quantity"] == 1

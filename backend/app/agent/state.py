@@ -32,3 +32,4 @@ class AgentState(TypedDict):
 
     conversation_context: NotRequired[ConversationContext]
     previous_recommendation_ids: NotRequired[list[str]]
+    grounded_response_generated: NotRequired[bool]

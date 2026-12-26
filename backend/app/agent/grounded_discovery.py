@@ -264,6 +264,7 @@ def render_grounded_response(
             f"   - Diet: {item.veg_type}\n"
             f"   - Spice level: {item.spice_level}/5\n"
             f"   - Catalogue allergens: {allergens}"
+            f"   - Dish ID: {item.id}"
         )
 
         if (

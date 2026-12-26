@@ -10,6 +10,7 @@ from backend.app.schemas.auth import (
     AllergenType,
     DietType,
 )
+from backend.app.schemas.cart import CartResponse
 
 ConversationStatus = Literal[
     "active",
@@ -127,7 +128,7 @@ class ConversationContext(BaseModel):
         default_factory=list,
         max_length=100,
     )
-
+    recommendation_order_verified: bool = False
     pending_confirmation_id: UUID | None = None
 
 
@@ -177,6 +178,12 @@ class ChatRequest(BaseModel):
 
     conversation_id: UUID | None = None
 
+    expected_version: int | None = Field(
+        default=None,
+        ge=1,
+        strict=True,
+    )
+
     message: str = Field(
         min_length=1,
         max_length=4000,
@@ -203,6 +210,8 @@ class ChatResponse(BaseModel):
     conversation: ConversationResponse
     response: str
     execution: ChatExecutionMetrics
+
+    cart: CartResponse | None = None
 
     recommendations: list[RecentRecommendation] = Field(
         default_factory=list,

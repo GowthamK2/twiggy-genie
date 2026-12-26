@@ -1,4 +1,5 @@
 
+import re
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -22,7 +23,9 @@ from backend.app.security.tokens import (
     TokenValidationError,
     decode_access_token,
 )
+from backend.app.services.chat_cart_service import process_cart_turn
 from backend.app.services.conversation_service import (
+    ConversationConflictError,
     append_conversation_messages,
     create_conversation,
     get_owned_conversation,
@@ -81,6 +84,14 @@ async def process_chat(
 
         conversation_id = request.conversation_id
 
+        if (
+            conversation_id is None
+            and request.expected_version is not None
+        ):
+            raise ConversationConflictError(
+                "A version requires an existing conversation"
+            )
+
         expected_version = 1
 
         context = ConversationContext()
@@ -98,6 +109,14 @@ async def process_chat(
                 conversation
             )
 
+            if (
+                request.expected_version is not None
+                and request.expected_version != conversation.version
+            ):
+                raise ConversationConflictError(
+                    "Conversation changed. Refresh and retry."
+                )
+
             expected_version = conversation.version
 
             context = ConversationContext.model_validate(
@@ -110,6 +129,18 @@ async def process_chat(
                 conversation_id,
                 secrets=(access_token,),
             )
+
+        cart_result = process_cart_turn(
+            db,
+            user,
+            access_token,
+            request,
+            context,
+            expected_version,
+        )
+
+        if cart_result is not None:
+            return cart_result
 
         # Release the read transaction before
         # awaiting the external language model.
@@ -171,6 +202,7 @@ async def process_chat(
             )
 
         recommendations = []
+        verified_order = False
 
         if stop_reason == "clarification_required":
             updated_context = (
@@ -194,6 +226,20 @@ async def process_chat(
             if discovered is not None:
                 recommendations = discovered
 
+                displayed_ids = re.findall(
+                    r"(?m)^[ \t]*- Dish ID: (D[0-9]{4})[ \t]*$",
+                    final_response,
+                )
+
+                verified_order = (
+                    result.get("grounded_response_generated") is True
+                    and bool(discovered)
+                    and displayed_ids == [
+                        item.dish_id
+                        for item in discovered
+                    ]
+                )
+
                 updated_context = (
                     updated_context.model_copy(
                         update={
@@ -203,6 +249,12 @@ async def process_chat(
                         }
                     )
                 )
+
+        updated_context = updated_context.model_copy(
+            update={
+                "recommendation_order_verified": verified_order,
+            }
+        )
 
         records = encode_completed_turn(
             request.message,

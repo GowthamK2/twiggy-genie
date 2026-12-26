@@ -328,3 +328,17 @@ Independent MCP sessions were used to exercise overlapping requests and verify t
 - Optimistic concurrency prevents stale conversation updates.
 - Different LLM providers may generate different unnecessary filters.
 - Real integration testing exposes issues missed by mocked tests.
+
+## Step 7 - Transactional Agent Actions
+
+Concepts learned:
+- Deterministic intent resolution versus LLM-generated actions.
+- Optimistic concurrency using conversation versions.
+- Pessimistic concurrency using PostgreSQL row-level locks.
+- Time-of-check versus time-of-use protection.
+- Atomic persistence across commerce and conversation services.
+- Transaction rollback and deferred commits.
+- Concurrent aggregate budget enforcement.
+- Thread barriers for reproducible concurrency testing.
+- Grounded recommendation provenance.
+- Backward-compatible optional API response fields.

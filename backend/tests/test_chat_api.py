@@ -213,7 +213,10 @@ def test_new_chat(
         "response",
         "execution",
         "recommendations",
+        "cart",
     }
+
+    assert body["cart"] is None
 
 
 def test_followup_with_existing_conversation(
@@ -808,3 +811,31 @@ def test_unknown_group_failure_not_hidden():
     )
 
     assert classify_chat_failure(error) is None
+
+def test_stale_discovery_version_rejected_before_agent(
+    client,
+    headers,
+    agent_calls,
+):
+    first = send_message(
+        client,
+        headers,
+        "Find vegetarian food",
+    )
+
+    assert first.status_code == 200
+
+    conversation = first.json()["conversation"]
+
+    response = client.post(
+        "/api/v1/chat",
+        headers=headers,
+        json={
+            "message": "Find more dishes",
+            "conversation_id": conversation["id"],
+            "expected_version": conversation["version"] - 1,
+        },
+    )
+
+    assert response.status_code == 409
+    assert len(agent_calls) == 1
