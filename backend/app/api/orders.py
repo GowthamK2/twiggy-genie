@@ -11,6 +11,10 @@ from backend.app.api.checkout_errors import (
 from backend.app.schemas.checkout import (
     PlaceOrderRequest,
 )
+from backend.app.schemas.confirmed_order import (
+    ConfirmedOrderRequest,
+    ConfirmedOrderResponse,
+)
 from backend.app.schemas.order import (
     CancelOrderRequest,
     OrderListResponse,
@@ -20,6 +24,9 @@ from backend.app.schemas.order import (
 from backend.app.security.dependencies import (
     CurrentUser,
     DatabaseSession,
+)
+from backend.app.services.confirmed_order_service import (
+    submit_confirmed_order,
 )
 from backend.app.services.order_lifecycle_service import (
     cancel_order,
@@ -143,6 +150,26 @@ def cancel_existing_order(
             db,
             user,
             order_id,
+            request,
+        )
+    )
+
+
+@router.post(
+    "/confirmed",
+    response_model=ConfirmedOrderResponse,
+)
+def submit_confirmed_checkout(
+    request: ConfirmedOrderRequest,
+    db: DatabaseSession,
+    user: CurrentUser,
+) -> ConfirmedOrderResponse | JSONResponse:
+    """Submit an explicit order confirmation step."""
+
+    return execute_checkout_operation(
+        lambda: submit_confirmed_order(
+            db,
+            user,
             request,
         )
     )

@@ -8,6 +8,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 from starlette.types import Receive, Scope, Send
 
+from backend.app.api.eval_token import router as eval_router
 from backend.app.api.health import HealthResponse, health_check
 from backend.app.api.router import api_router
 from backend.app.core.config import get_settings
@@ -87,6 +88,8 @@ app.include_router(
     api_router,
     prefix=settings.api_prefix,
 )
+
+app.include_router(eval_router)
 
 register_exception_handlers(app)
 

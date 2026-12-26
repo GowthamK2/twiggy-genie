@@ -209,14 +209,19 @@ def test_new_chat(
     assert len(agent_calls) == 1
 
     assert set(body) == {
+        "order",
         "conversation",
         "response",
         "execution",
         "recommendations",
         "cart",
+        "checkout_preview",
+        "checkout_confirmation",
     }
 
     assert body["cart"] is None
+    assert body["checkout_preview"] is None
+    assert body["checkout_confirmation"] is None
 
 
 def test_followup_with_existing_conversation(

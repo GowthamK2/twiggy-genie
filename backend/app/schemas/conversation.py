@@ -1,4 +1,3 @@
-
 from datetime import datetime
 from decimal import Decimal
 from typing import Any, Literal
@@ -11,6 +10,11 @@ from backend.app.schemas.auth import (
     DietType,
 )
 from backend.app.schemas.cart import CartResponse
+from backend.app.schemas.checkout import (
+    CheckoutConfirmationResponse,
+    CheckoutPreviewResponse,
+)
+from backend.app.schemas.order import OrderResponse
 
 ConversationStatus = Literal[
     "active",
@@ -131,6 +135,17 @@ class ConversationContext(BaseModel):
     recommendation_order_verified: bool = False
     pending_confirmation_id: UUID | None = None
 
+    pending_confirmation_version: int | None = Field(
+        default=None,
+        ge=1,
+    )
+
+    pending_approval_step: int = Field(
+        default=1,
+        ge=1,
+        le=2,
+    )
+
 
 class ConversationResponse(BaseModel):
     model_config = ConfigDict(
@@ -207,11 +222,16 @@ class ChatExecutionMetrics(BaseModel):
 
 
 class ChatResponse(BaseModel):
+    order: OrderResponse | None = None
     conversation: ConversationResponse
     response: str
     execution: ChatExecutionMetrics
 
     cart: CartResponse | None = None
+
+    checkout_preview: CheckoutPreviewResponse | None = None
+
+    checkout_confirmation: CheckoutConfirmationResponse | None = None
 
     recommendations: list[RecentRecommendation] = Field(
         default_factory=list,

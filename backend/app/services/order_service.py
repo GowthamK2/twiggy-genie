@@ -325,6 +325,8 @@ def place_order(
     db: Session,
     user: User,
     request: PlaceOrderRequest,
+    *,
+    commit: bool = True,
 ) -> OrderResponse:
     """Create an order in a single atomic transaction."""
 
@@ -434,8 +436,9 @@ def place_order(
             order
         )
 
-        # One commit for the entire purchase.
-        db.commit()
+        # Commit only when this operation owns the transaction.
+        if commit:
+            db.commit()
 
         return response
 

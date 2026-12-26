@@ -24,6 +24,7 @@ from backend.app.security.tokens import (
     decode_access_token,
 )
 from backend.app.services.chat_cart_service import process_cart_turn
+from backend.app.services.chat_checkout_service import process_checkout_turn
 from backend.app.services.conversation_service import (
     ConversationConflictError,
     append_conversation_messages,
@@ -129,6 +130,18 @@ async def process_chat(
                 conversation_id,
                 secrets=(access_token,),
             )
+
+        checkout_result = process_checkout_turn(
+            db,
+            user,
+            access_token,
+            request,
+            context,
+            expected_version,
+        )
+
+        if checkout_result is not None:
+            return checkout_result
 
         cart_result = process_cart_turn(
             db,

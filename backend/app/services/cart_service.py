@@ -540,6 +540,8 @@ def update_cart_item(
     user: User,
     dish_id: str,
     request: UpdateCartItemRequest,
+    *,
+    commit: bool = True,
 ) -> CartResponse:
     try:
         user = lock_user(db, user)
@@ -618,7 +620,8 @@ def update_cart_item(
             cart,
         )
 
-        db.commit()
+        if commit:
+            db.commit()
 
         return response
 
@@ -631,6 +634,8 @@ def remove_cart_item(
     db: Session,
     user: User,
     dish_id: str,
+    *,
+    commit: bool = True,
 ) -> CartResponse:
     try:
         user = lock_user(db, user)
@@ -682,7 +687,8 @@ def remove_cart_item(
             cart,
         )
 
-        db.commit()
+        if commit:
+            db.commit()
 
         return response
 

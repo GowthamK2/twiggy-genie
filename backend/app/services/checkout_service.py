@@ -1,4 +1,5 @@
 
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -343,6 +344,9 @@ def preview_order(
     db: Session,
     user: User,
     request: CheckoutPreviewRequest,
+    *,
+    commit: bool = True,
+    snapshot_validator: Callable[[CheckoutSnapshot], None] | None = None,
 ) -> CheckoutPreviewResponse:
     """Create an authoritative order preview.
 
@@ -355,6 +359,9 @@ def preview_order(
             user=user,
             address_id=request.address_id,
         )
+
+        if snapshot_validator is not None:
+            snapshot_validator(snapshot)
 
         revoke_previous_confirmations(
             db,
@@ -371,7 +378,8 @@ def preview_order(
             confirmation,
         )
 
-        db.commit()
+        if commit:
+            db.commit()
 
         return response
 

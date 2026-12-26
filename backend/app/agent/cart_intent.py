@@ -12,6 +12,8 @@ CartIntentKind = Literal[
     "not_applicable",
     "view_cart",
     "add_to_cart",
+    "update_quantity",
+    "swap_less_spicy",
     "clarification_required",
 ]
 
@@ -35,6 +37,8 @@ class CartIntent:
     kind: CartIntentKind
     request: AddCartItemRequest | None = None
     message: str | None = None
+    reference: str | None = None
+    quantity: int | None = None
 
 
 def normalize_text(value: str) -> str:
@@ -218,6 +222,84 @@ def resolve_cart_intent(
         flags=re.IGNORECASE,
     ):
         return CartIntent(kind="view_cart")
+
+    if re.match(
+        r"^(?:please\s+)?(?:make|set|change|swap|replace)\b",
+        text,
+        flags=re.IGNORECASE,
+    ):
+        if context.needs_clarification:
+            return clarification(
+                "Resolve your safety requirements before editing the cart."
+            )
+
+        if text.endswith("?"):
+            return clarification(
+                "Please explicitly confirm the cart edit."
+            )
+
+        edit_text = text.rstrip(".!").strip()
+
+        quantity_match = re.fullmatch(
+            r"(?:please\s+)?(?:make|set|change)\s+"
+            r"(?P<reference>.+?)\s+(?:to\s+)?"
+            r"(?P<count>[+-]?\d{1,3}|one|two|three|four|"
+            r"five|six|seven|eight|nine|ten)",
+            edit_text,
+            flags=re.IGNORECASE,
+        )
+
+        if quantity_match is not None:
+            words = {
+                "one": 1,
+                "two": 2,
+                "three": 3,
+                "four": 4,
+                "five": 5,
+                "six": 6,
+                "seven": 7,
+                "eight": 8,
+                "nine": 9,
+                "ten": 10,
+            }
+
+            raw = quantity_match.group("count").casefold()
+
+            quantity = (
+                words[raw]
+                if raw in words
+                else int(raw)
+            )
+
+            if not 1 <= quantity <= 99:
+                return clarification(
+                    "Quantity must be between 1 and 99."
+                )
+
+            return CartIntent(
+                kind="update_quantity",
+                reference=quantity_match.group("reference"),
+                quantity=quantity,
+            )
+
+        swap_match = re.fullmatch(
+            r"(?:please\s+)?(?:swap|replace)\s+"
+            r"(?P<reference>.+?)\s+(?:for|with)\s+"
+            r"(?:something\s+|a\s+)?less\s+spicy"
+            r"(?:\s+(?:dish|option))?",
+            edit_text,
+            flags=re.IGNORECASE,
+        )
+
+        if swap_match is not None:
+            return CartIntent(
+                kind="swap_less_spicy",
+                reference=swap_match.group("reference"),
+            )
+
+        return clarification(
+            "Which dish and quantity would you like to change?"
+        )
 
     if not re.match(
         r"^(?:please\s+)?add\b",

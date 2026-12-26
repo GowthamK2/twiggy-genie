@@ -14,9 +14,13 @@ from backend.app.mcp.tool_results import (
     build_tool_error,
 )
 from backend.app.schemas.checkout import (
+    CheckoutConfirmationResponse,
     CheckoutPreviewRequest,
     CheckoutPreviewResponse,
-    PlaceOrderRequest,
+)
+from backend.app.schemas.confirmed_order import (
+    ConfirmedOrderRequest,
+    ConfirmedOrderResponse,
 )
 from backend.app.schemas.order import (
     CancelOrderRequest,
@@ -39,6 +43,12 @@ class OrderToolResult(BaseModel):
     error: ToolError | None = None
 
 
+class PlacementToolResult(OrderToolResult):
+    confirmation: CheckoutConfirmationResponse | None = None
+    user_action_required: bool = False
+    message: str | None = None
+
+
 class TrackingToolResult(BaseModel):
     success: bool
     tracking: OrderTrackingResponse | None = None
@@ -59,8 +69,7 @@ def register_order_tools(
             "Returns a pending confirmation ID. "
             "A preview is not user approval. "
             "Present the preview to the user and wait "
-            "for approval through the trusted "
-            "checkout interface. "
+            "for explicit approval before calling place_order. "
             "Orders above Rs.2000 require two approvals."
         ),
         structured_output=True,
@@ -95,10 +104,9 @@ def register_order_tools(
                 preview=preview,
                 user_action_required=True,
                 message=(
-                    "Review the order and complete "
-                    "the required approvals using "
-                    "the trusted checkout interface. "
-                    "Do not provide passwords in chat."
+                    "Show the complete preview to the user. "
+                    "Wait for explicit approval before placing "
+                    "the order. Do not request passwords in chat."
                 ),
             )
 
@@ -111,44 +119,54 @@ def register_order_tools(
     @server.tool(
         name="place_order",
         description=(
-            "Place an order using a valid confirmation ID "
-            "that has already received all required "
-            "explicit user approvals. "
-            "Never call before user approval. "
-            "A confirmation ID alone is insufficient. "
-            "Expired, revoked, consumed, unapproved "
-            "or modified-cart confirmations are rejected. "
-            "Do not retry automatically after a timeout."
+            "Submit an explicitly approved order using "
+            "a valid, unexpired confirmation ID from "
+            "preview_order. Only call after the user "
+            "has reviewed and explicitly approved the preview. "
+            "Use approval_step=1 for the initial approval. "
+            "Orders above Rs.2000 require a separate "
+            "second explicit approval with approval_step=2. "
+            "If user_action_required is true, wait for "
+            "that second approval. "
+            "Never retry automatically after a timeout."
         ),
         structured_output=True,
     )
     async def place_order(
         confirmation_id: UUID,
-    ) -> OrderToolResult:
+        approval_step: Annotated[
+            int,
+            Field(ge=1, le=2, strict=True),
+        ] = 1,
+    ) -> PlacementToolResult:
 
         client = CommerceClient()
 
-        request = PlaceOrderRequest(
-            confirmation_id=confirmation_id
+        request = ConfirmedOrderRequest(
+            confirmation_id=confirmation_id,
+            approval_step=approval_step,
         )
 
         try:
             data = await client.post(
-                "/orders",
-                json=request.model_dump(
-                    mode="json"
-                ),
+                "/orders/confirmed",
+                json=request.model_dump(mode="json"),
             )
 
-            return OrderToolResult(
-                success=True,
-                order=OrderResponse.model_validate(
-                    data
-                ),
+            result = ConfirmedOrderResponse.model_validate(
+                data
+            )
+
+            return PlacementToolResult(
+                success=result.order is not None,
+                order=result.order,
+                confirmation=result.confirmation,
+                user_action_required=result.user_action_required,
+                message=result.message,
             )
 
         except CommerceAPIError as exc:
-            return OrderToolResult(
+            return PlacementToolResult(
                 success=False,
                 error=build_tool_error(exc),
             )

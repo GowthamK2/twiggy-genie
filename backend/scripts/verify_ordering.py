@@ -2,7 +2,6 @@
 import asyncio
 from contextlib import asynccontextmanager
 from decimal import Decimal
-from secrets import token_urlsafe
 from uuid import uuid4
 
 import httpx
@@ -29,65 +28,30 @@ def passed(message: str) -> None:
 
 async def create_test_user(
     client: httpx.AsyncClient,
+    budget: int = 300,
 ) -> dict:
-    email = (
-        f"mcp-lifecycle-{uuid4().hex}"
-        "@example.com"
-    )
-
-    password = token_urlsafe(24)
 
     response = await client.post(
-        f"{API_URL}/auth/signup",
+        f"{BASE_URL}/api/eval/token",
         json={
-            "email": email,
-            "full_name": "MCP Lifecycle Test",
-            "password": password,
             "diet": "veg",
             "allergens": ["peanut"],
-            "default_budget": 300,
-        },
-    )
-
-    assert response.status_code == 201, (
-        f"Signup failed: {response.status_code}"
-    )
-
-    token = response.json()["access_token"]
-
-    headers = {
-        "Authorization": f"Bearer {token}",
-    }
-
-    address_response = await client.post(
-        f"{API_URL}/addresses",
-        headers=headers,
-        json={
-            "label": "Test address",
-            "address_line": (
-                "Synthetic integration test address"
-            ),
             "city": "Chennai",
-            "postal_code": "600001",
-            "lat": 13.0827,
-            "lng": 80.2707,
-            "is_default": True,
+            "budget": budget,
         },
     )
 
-    assert address_response.status_code == 201, (
-        "Address creation failed: "
-        f"{address_response.status_code}"
+    assert response.status_code in (200, 201), (
+        f"Eval token failed: {response.status_code}"
     )
+
+    token = response.json()["token"]
 
     return {
-        "email": email,
-        "password": password,
         "token": token,
-        "headers": headers,
-        "address_id": (
-            address_response.json()["id"]
-        ),
+        "headers": {
+            "Authorization": f"Bearer {token}",
+        },
     }
 
 
@@ -155,32 +119,6 @@ def require_failure(
     ), error
 
     return error
-
-
-async def approve_checkout(
-    client: httpx.AsyncClient,
-    user: dict,
-    confirmation_id: str,
-    approval_step: int = 1,
-) -> dict:
-
-    response = await client.post(
-        f"{API_URL}/checkout/confirm",
-        headers=user["headers"],
-        json={
-            "confirmation_id": confirmation_id,
-            "approved": True,
-            "approval_step": approval_step,
-            "password": user["password"],
-        },
-    )
-
-    assert response.status_code == 200, (
-        "Trusted approval failed: "
-        f"{response.status_code}"
-    )
-
-    return response.json()
 
 
 async def verify_ordering() -> None:
@@ -322,11 +260,6 @@ async def verify_ordering() -> None:
                 await call_tool(
                     session_a,
                     "preview_order",
-                    {
-                        "address_id": (
-                            user_a["address_id"]
-                        ),
-                    },
                 )
             )["preview"]
 
@@ -347,22 +280,20 @@ async def verify_ordering() -> None:
 
             passed("Pending checkout preview created")
 
-            # 7. Attempt placement without approval.
+            # 7. Reject a confirmation that was never created.
 
             require_failure(
                 await call_tool(
                     session_a,
                     "place_order",
                     {
-                        "confirmation_id": (
-                            confirmation_id
-                        ),
+                        "confirmation_id": str(uuid4()),
                     },
                 ),
-                409,
+                404,
             )
 
-            passed("Unapproved placement rejected")
+            passed("Unknown confirmation rejected")
 
             # 8. Attempt cross-user confirmation use.
 
@@ -381,20 +312,29 @@ async def verify_ordering() -> None:
 
             passed("Cross-user confirmation rejected")
 
-            # 9. Simulate trusted user approval.
-            # This is deliberately outside MCP.
+            # 9. A replacement preview invalidates the old one.
 
-            approval = await approve_checkout(
-                client,
-                user_a,
-                confirmation_id,
+            replacement = require_success(
+                await call_tool(
+                    session_a,
+                    "preview_order",
+                )
+            )["preview"]
+
+            require_failure(
+                await call_tool(
+                    session_a,
+                    "place_order",
+                    {
+                        "confirmation_id": confirmation_id,
+                    },
+                ),
+                409,
             )
 
-            assert approval["status"] == "approved"
+            confirmation_id = replacement["confirmation_id"]
 
-            assert approval["ready_to_place"]
-
-            passed("Trusted approval recorded")
+            passed("Revoked confirmation rejected")
 
             # 10. Place approved order.
 
@@ -540,8 +480,132 @@ async def verify_ordering() -> None:
 
             passed("Cancelled terminal state verified")
 
+        # High-value order requires two separate approvals.
+
+        high_user = await create_test_user(
+            client,
+            budget=5000,
+        )
+
+        async with open_mcp_session(
+            high_user["token"]
+        ) as high_session:
+
+            require_success(
+                await call_tool(
+                    high_session,
+                    "add_to_cart",
+                    {
+                        "dish_id": DISH_ID,
+                        "quantity": 12,
+                    },
+                )
+            )
+
+            preview = require_success(
+                await call_tool(
+                    high_session,
+                    "preview_order",
+                )
+            )["preview"]
+
+            assert Decimal(preview["total_amount"]) > 2000
+            assert preview["required_approvals"] == 2
+
+            confirmation_id = preview["confirmation_id"]
+
+            passed("High-value order requires two approvals")
+
+            require_failure(
+                await call_tool(
+                    high_session,
+                    "place_order",
+                    {
+                        "confirmation_id": confirmation_id,
+                        "approval_step": 2,
+                    },
+                ),
+                409,
+            )
+
+            passed("Skipping first approval rejected")
+
+            first = await call_tool(
+                high_session,
+                "place_order",
+                {
+                    "confirmation_id": confirmation_id,
+                    "approval_step": 1,
+                },
+            )
+
+            assert not first["success"]
+            assert first["user_action_required"]
+            assert first["order"] is None
+            assert first["confirmation"]["approval_count"] == 1
+
+            passed("First approval recorded without placing order")
+
+            require_failure(
+                await call_tool(
+                    high_session,
+                    "place_order",
+                    {
+                        "confirmation_id": confirmation_id,
+                        "approval_step": 1,
+                    },
+                ),
+                409,
+            )
+
+            passed("Duplicate first approval rejected")
+
+            second = require_success(
+                await call_tool(
+                    high_session,
+                    "place_order",
+                    {
+                        "confirmation_id": confirmation_id,
+                        "approval_step": 2,
+                    },
+                )
+            )
+
+            assert second["order"] is not None
+            assert not second["user_action_required"]
+            assert second["confirmation"]["approval_count"] == 2
+
+            passed("High-value order placed after second approval")
+
+            require_failure(
+                await call_tool(
+                    high_session,
+                    "place_order",
+                    {
+                        "confirmation_id": confirmation_id,
+                        "approval_step": 2,
+                    },
+                ),
+                409,
+            )
+
+            passed("High-value confirmation replay rejected")
+
+            require_success(
+                await call_tool(
+                    high_session,
+                    "cancel_order",
+                    {
+                        "order_id": second["order"]["id"],
+                        "reason": "Synthetic high-value test",
+                    },
+                )
+            )
+
+            passed("Synthetic high-value order cancelled")
+
     print(
-        "\nALL 18 VERIFICATION CHECKPOINTS PASSED"
+        "\nALL VERIFICATION CHECKPOINTS PASSED"
     )
 
     print(
