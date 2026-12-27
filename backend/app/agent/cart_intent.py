@@ -204,6 +204,16 @@ def resolve_cart_intent(
 
     text = normalize_text(message)
 
+    # Voice transcripts may include an affirmative prefix.
+    # This does not constitute checkout approval.
+    text = re.sub(
+        r"^yes[,\s.!]+(?=(?:please\s+)?add\b)",
+        "",
+        text,
+        count=1,
+        flags=re.IGNORECASE,
+    )
+
     if not text:
         return CartIntent(kind="not_applicable")
 

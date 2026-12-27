@@ -763,9 +763,8 @@ async def test_empty_search_allows_llm_recovery(
     assert len(executed) == 1
     assert model.calls == 2
 
-    assert result["final_response"] == (
-        "Normal LLM response"
-    )
+    assert "No matching dishes" in result["final_response"]
+    assert "have not been relaxed" in result["final_response"]
 
 
 def test_personalized_ranking():

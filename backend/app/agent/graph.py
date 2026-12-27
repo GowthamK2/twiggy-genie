@@ -16,6 +16,9 @@ from mcp.shared.exceptions import McpError
 from pydantic import ValidationError
 
 from backend.app.agent.discovery_guard import guard_discovery_arguments
+from backend.app.agent.discovery_response_guard import (
+    guard_discovery_response,
+)
 from backend.app.agent.grounded_discovery import (
     complete_grounded_discovery,
     plan_grounded_discovery,
@@ -320,10 +323,24 @@ async def build_agent_graph(
             return updates
 
         if not response.tool_calls:
-            updates["final_response"] = (
+            response_text = (
                 extract_response_text(response)
                 or "I could not generate an answer."
             )
+
+            protected_response = guard_discovery_response(
+                response_text,
+                state["messages"],
+            )
+
+            updates["final_response"] = protected_response
+
+            if protected_response != response_text:
+                updates["messages"] = [
+                    response.model_copy(
+                        update={"content": protected_response}
+                    )
+                ]
 
             updates["stop_reason"] = "completed"
 
