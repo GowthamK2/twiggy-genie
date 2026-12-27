@@ -45,6 +45,7 @@ from backend.app.agent.tool_registry import (
 )
 from backend.app.core.config import get_settings
 from backend.app.schemas.conversation import ConversationContext
+from backend.app.services.order_preference_service import OrderPreferences
 
 DISCOVERY_TOOLS = frozenset(
     {
@@ -169,6 +170,7 @@ async def build_agent_graph(
     client: TwiggyMCPClient,
     *,
     context: ConversationContext | None = None,
+    order_preferences: OrderPreferences | None = None,
 ) -> Any:
 
     effective_context = context or ConversationContext()
@@ -187,6 +189,14 @@ async def build_agent_graph(
         + "\nPreserve these restrictions. "
         "Tool arguments may be tightened by the backend."
     )
+
+    if order_preferences and order_preferences.has_history:
+        system_prompt += (
+            "\nFor food recommendations based on past orders, "
+            "search the current eligible catalogue. "
+            "The backend ranks matching dishes using order history. "
+            "Do not invent historical orders or change safety constraints."
+        )
 
     settings = get_settings()
 
@@ -221,14 +231,45 @@ async def build_agent_graph(
                 ),
             }
 
-        response = await bound_llm.ainvoke(
-            [
-                SystemMessage(
-                    content=system_prompt
-                ),
-                *state["messages"],
-            ]
+        user_message = next(
+            (
+                entry.content
+                for entry in reversed(state["messages"])
+                if isinstance(entry, HumanMessage)
+                and isinstance(entry.content, str)
+            ),
+            "",
         )
+
+        from backend.app.agent.grounded_discovery import (
+            is_history_only_discovery,
+        )
+
+        if (
+            state["iteration_count"] == 0
+            and is_history_only_discovery(user_message)
+        ):
+            response = AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "search_restaurants",
+                        "args": {"limit": 5},
+                        "id": "personalized-history-search",
+                        "type": "tool_call",
+                    }
+                ],
+            )
+
+        else:
+            response = await bound_llm.ainvoke(
+                [
+                    SystemMessage(
+                        content=system_prompt
+                    ),
+                    *state["messages"],
+                ]
+            )
 
         updates: dict[str, Any] = {
             "messages": [response],
@@ -378,6 +419,7 @@ async def build_agent_graph(
                                 "previous_recommendation_ids",
                                 [],
                             ),
+                            order_preferences=order_preferences,
                         )
 
                     if plan is not None:
@@ -565,6 +607,7 @@ async def run_agent(
     *,
     history: Sequence[BaseMessage] | None = None,
     context: ConversationContext | None = None,
+    order_preferences: OrderPreferences | None = None,
 ) -> AgentState:
 
     initial_state = build_initial_state(
@@ -634,6 +677,11 @@ async def run_agent(
         graph = await build_agent_graph(
             client,
             context=effective_context,
+            **(
+                {"order_preferences": order_preferences}
+                if order_preferences is not None
+                else {}
+            ),
         )
 
         result = await graph.ainvoke(

@@ -766,3 +766,149 @@ async def test_empty_search_allows_llm_recovery(
     assert result["final_response"] == (
         "Normal LLM response"
     )
+
+
+def test_personalized_ranking():
+    from backend.app.services.order_preference_service import (
+        OrderPreferences,
+    )
+
+    preferences = OrderPreferences(
+        dishes={"D0002": 4, "D0099": 10},
+    )
+
+    plan = plan_grounded_discovery(
+        "search_restaurants",
+        {
+            "diet": "veg",
+            "max_price": "250",
+            "exclude_allergens": ["peanut"],
+            "limit": 2,
+        },
+        "Recommend vegetarian food based on my previous orders",
+        order_preferences=preferences,
+    )
+
+    assert plan is not None
+    assert plan.arguments["diet"] == "veg"
+    assert plan.arguments["max_price"] == "250"
+    assert plan.arguments["exclude_allergens"] == ["peanut"]
+    assert plan.arguments["limit"] == 30
+
+    payload = make_payload([
+        make_dish("D0001"),
+        make_dish("D0002"),
+        make_dish("D0003"),
+    ])
+
+    result = complete_grounded_discovery(
+        "search_restaurants", payload, plan
+    )
+
+    assert result is not None
+    items = result.payload["matching_dishes"]["items"]
+
+    assert [item["id"] for item in items] == [
+        "D0002", "D0001"
+    ]
+    assert "Personalized using your previous orders" in (
+        result.response
+    )
+
+
+def test_new_user_discovery_has_no_personalization():
+    from backend.app.services.order_preference_service import (
+        OrderPreferences,
+    )
+
+    plan = plan_grounded_discovery(
+        "search_restaurants",
+        {"limit": 2},
+        "Recommend vegetarian food",
+        order_preferences=OrderPreferences(),
+    )
+
+    assert plan is not None
+    assert plan.arguments["limit"] == 2
+    assert plan.order_preferences is None
+
+
+def test_more_options_preserve_freshness_with_history():
+    from backend.app.services.order_preference_service import (
+        OrderPreferences,
+    )
+
+    plan = plan_grounded_discovery(
+        "search_restaurants",
+        {"limit": 2},
+        "Show more options",
+        ["D0001"],
+        order_preferences=OrderPreferences(
+            dishes={"D0001": 10}
+        ),
+    )
+
+    assert plan is not None
+    assert plan.order_preferences is None
+
+    result = complete_grounded_discovery(
+        "search_restaurants",
+        make_payload([
+            make_dish("D0001"),
+            make_dish("D0002"),
+            make_dish("D0003"),
+        ]),
+        plan,
+    )
+
+    assert result is not None
+    assert [
+        item["id"]
+        for item in result.payload["matching_dishes"]["items"]
+    ] == ["D0002", "D0003"]
+
+
+@pytest.mark.asyncio
+async def test_personalized_graph_preserves_safety(
+    monkeypatch,
+):
+    from backend.app.services.order_preference_service import (
+        OrderPreferences,
+    )
+
+    _, executed = install_fake_discovery(
+        monkeypatch,
+        make_payload([
+            make_dish("D0001"),
+            make_dish("D0002"),
+        ]),
+        {
+            "diet": "nonveg",
+            "max_price": 500,
+            "limit": 2,
+        },
+    )
+
+    result = await agent_graph.run_agent(
+        "synthetic-test-token",
+        "Recommend vegetarian food under Rs.250. No peanuts.",
+        order_preferences=OrderPreferences(
+            dishes={"D0002": 5}
+        ),
+    )
+
+    assert len(executed) == 1
+    arguments = executed[0][1]
+
+    assert arguments["diet"] == "veg"
+    assert float(arguments["max_price"]) == 250
+    assert arguments["exclude_allergens"] == ["peanut"]
+
+    recommendations = extract_recent_recommendations(
+        result["messages"]
+    )
+
+    assert recommendations is not None
+    assert [
+        item.dish_id for item in recommendations
+    ] == ["D0002", "D0001"]

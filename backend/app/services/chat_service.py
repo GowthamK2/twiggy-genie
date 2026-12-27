@@ -32,6 +32,7 @@ from backend.app.services.conversation_service import (
     get_owned_conversation,
     require_active_conversation,
 )
+from backend.app.services.order_preference_service import load_order_preferences
 
 
 class ChatAuthenticationError(ValueError):
@@ -155,6 +156,8 @@ async def process_chat(
         if cart_result is not None:
             return cart_result
 
+        order_preferences = load_order_preferences(db, user_id)
+
         # Release the read transaction before
         # awaiting the external language model.
         db.rollback()
@@ -206,6 +209,11 @@ async def process_chat(
                 request.message,
                 history=history,
                 context=context,
+                **(
+                    {"order_preferences": order_preferences}
+                    if order_preferences.has_history
+                    else {}
+                ),
             )
 
         final_response = result.get(
