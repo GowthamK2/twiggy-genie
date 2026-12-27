@@ -20,17 +20,26 @@ or food purchases are performed.
 
 ## Project Results
 
+Final enhanced release, verified locally on 27 December 2026.
+
 | Metric | Result |
 |---|---:|
-| Restaurants | 120 |
-| Dishes | 3,000 |
-| Supported cities | 6 |
-| MCP tools | 8 |
-| Automated tests passed | 884 |
-| Official evaluation intents attempted | 25 |
-| Successful evaluation tasks | 21 |
-| Task success rate | 84% |
+| Backend automated tests | 922 passed |
+| Official sample intents evaluated | 25 |
+| Successful tasks | 22 / 25 |
+| Task success rate | 88% |
+| Improvement over baseline | 36 percentage points |
 | Observed constraint violations | 0 |
+| Transport errors | 0 |
+| Average MCP calls per case | 1.76 |
+| Average case latency | 10.67 seconds |
+| Average chat latency | 7.00 seconds |
+| Estimated model cost | $0.0609928 |
+
+Backend Ruff, frontend ESLint and TypeScript production build passed.
+Group ordering was manually verified with three authenticated participants.
+
+These are local evaluation results, not hidden competition results.
 
 ## Features
 
@@ -58,6 +67,21 @@ or food purchases are performed.
 - Streaming API events and visible MCP tool execution traces
 - Live cart panel and order history
 - Automatic order-status polling in the order tracking interface
+
+### Bonus Features
+
+- Personalized recommendations using previous order history.
+- Authenticated server-sent order status notifications in chat.
+- Browser voice input with editable transcripts and speech playback.
+- English and common Roman-script Hinglish commands.
+- Time- and weather-aware recommendations using Open-Meteo.
+- Authenticated group ordering with shareable invitations.
+- Explicit cart reset and saved conversation restoration.
+
+Group ordering supports up to 10 participants and 24-hour invitations.
+Members share their cart selections. The host merges eligible guest
+selections before reviewing the normal checkout confirmation.
+Neither merging nor previewing automatically places an order.
 
 ### Safety
 
@@ -351,7 +375,7 @@ python -m ruff check backend
 python -m pytest -q
 ```
 
-Latest recorded full suite: 884 passed.
+Latest recorded full backend suite: 922 passed.
 
 Frontend quality checks:
 
@@ -385,61 +409,57 @@ clarifying questions, multi-turn ordering and confirmation.
 Run from the repository root with the matching LLM provider active:
 
 ```powershell
-python .\evaluations\run_evals.py --base-url http://127.0.0.1:8001 --provider gemini --limit 25 --delay 12 --output evaluations/eval_results.json
+python .\evaluations\run_evals.py --base-url http://127.0.0.1:8001 --provider gemini --limit 25 --delay 12 --output evaluations/rerun_results.json
 ```
 
 Supported evaluation limit: 1 to 40 intents.
 
 ### Recorded Results
 
-| Metric | Baseline | Improved run |
-|---|---:|---:|
-| Attempts | 25 | 25 |
-| Successful tasks | 13 | 21 |
-| Task success rate | 52% | 84% |
-| Observed constraint violations | 0 | 0 |
-| Transport errors | 8 | 1 |
-| Average MCP tool calls per case | 1.04 | 1.88 |
-| Average case latency | 3.53 s | 6.18 s |
-| Average chat latency | 2.51 s | 4.37 s |
-| Input tokens | 76,745 | 151,761 |
-| Output tokens | 4,187 | 5,212 |
-| Model calls with recorded usage | 42 | 68 |
-| Known estimated model cost (USD) | $0.033491 | $0.0585583 |
+| Metric | Baseline | Improved | Final |
+|---|---:|---:|---:|
+| Attempts | 25 | 25 | 25 |
+| Successful tasks | 13 | 21 | 22 |
+| Task success rate | 52% | 84% | 88% |
+| Observed constraint violations | 0 | 0 | 0 |
+| Transport errors | 8 | 1 | 0 |
+| Average MCP calls per case | 1.04 | 1.88 | 1.76 |
+| Average case latency | 3.53 s | 6.18 s | 10.67 s |
+| Average chat latency | 2.51 s | 4.37 s | 7.00 s |
+| Input tokens | 76,745 | 151,761 | 159,076 |
+| Output tokens | 4,187 | 5,212 | 5,308 |
+| Model calls with recorded usage | 42 | 68 | 67 |
+| Estimated model cost (USD) | $0.033491 | $0.0585583 | $0.0609928 |
 
-The improved run achieved a 32 percentage-point increase in task
-success. Increased request spacing reduced provider-related transport
-failures and allowed more complete task execution.
+The final evaluation used Gemini with 12-second spacing.
+Evaluated source revision: 9bf7680.
 
-Cost estimates are partial because transport failures prevent a
-guarantee of complete provider usage accounting. They exclude hosting
-and database costs. Zero observed violations does not imply that every
-possible user request is proven safe.
+All attempted cases, including failures, are retained.
+Cost estimates exclude hosting and database costs.
 
 Reports:
 
-- evaluations/baseline_results.json
-- evaluations/eval_results.json
+- [Baseline results](evaluations/baseline_results.json)
+- [Improved results](evaluations/eval_results.json)
+- [Final results](evaluations/final_results.json)
 
 ### Failure Analysis
 
-An early shellfish-allergy evaluation requested prawn curry. The agent
-correctly avoided adding an unsafe dish but did not clearly explain
-the restriction or offer a grounded eligible alternative. The response
-handling was improved, and the subsequent three-case smoke run passed
-all three cases.
+Cases 5 and 15 failed relevant eligible recommendation requirements.
+Case 20 failed verified recommendation relevance.
+Case 15 also took 127.65 seconds.
 
-The improved 25-case run still contains four unsuccessful cases:
+A separate attempt obtained 14 successful tasks and nine transport
+failures because the backend was using Groq while the evaluation was
+labelled Gemini. It is not a valid Gemini comparison, and its cost
+metadata is unreliable.
 
-- Cases 5 and 15: no relevant eligible recommendation for ordering.
-- Case 20: no relevant verified recommendation.
-- Case 22: HTTP 500 returned by the chat stream.
+The provider was corrected before executing the final evaluation.
+The evaluator provider flag does not switch the backend provider.
 
-The system prioritizes respecting confirmed safety constraints over
-forcing an order merely to improve task success.
-
-These are recorded local end-to-end evaluation results, not results
-from the competition's hidden tests.
+Zero observed violations does not prove safety for every possible
+request. Eligibility and explicit approval take priority over forcing
+task completion.
 
 ## Deployment
 
@@ -483,22 +503,28 @@ and are not included in the repository.
 
 ## Design Decisions and Limitations
 
-- The LangGraph discovery path uses the same remote MCP tools exposed
-  to external clients.
-- Trusted conversational cart and checkout operations directly reuse
-  the shared commerce services to preserve atomic database transactions
-  and conversation consistency. These operations are not represented
-  as MCP protocol calls in the tool-call count.
-- Streaming exposes actual tool events and chunks of the verified final
-  response; it does not expose unvalidated raw model output.
-- Conversation restrictions are persisted across turns.
-- Order tracking currently uses automatic polling, not push updates
-  into the chat stream.
-- Past-order preference recommendations, voice ordering, group orders,
-  weather suggestions and dedicated Hinglish support are not claimed
-  as implemented.
-- Delivery ETAs are simulated estimates based on catalogue preparation
-  times and distance, not live traffic or real courier dispatch.
+- LangGraph discovery uses the authenticated MCP tools available to
+  external clients.
+- Trusted cart and checkout handlers directly reuse shared commerce
+  services to maintain transactional consistency.
+- Streaming exposes actual tool events and verified final responses,
+  not unvalidated raw model output.
+- Saved profile restrictions remain applicable when an active cart
+  is explicitly reset.
+- Catalogue allergen records cannot guarantee the absence of
+  undeclared ingredients or cross-contamination.
+- Delivery times, fulfilment and payment are simulated.
+- Order tracking uses polling alongside authenticated chat SSE updates.
+- Browser voice features depend on browser availability.
+- Hinglish support covers common Roman-script commands and does not
+  claim comprehensive multilingual understanding.
+- Weather estimates use Open-Meteo, licensed under CC BY 4.0.
+  The demo uses its non-commercial service. Time context remains
+  available when weather data is unavailable.
+- Group selections use snapshots and manual refresh. Participants
+  must reshare after changing their carts. Split payment is not supported.
+- Recommendation relevance, provider availability and latency
+  remain limitations.
+- Hosting availability depends on active infrastructure and model quota.
 
-For the technical system design, security boundaries and order
-confirmation rationale, see ARCHITECTURE.md.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for system design details.
