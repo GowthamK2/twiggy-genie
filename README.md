@@ -528,3 +528,51 @@ and are not included in the repository.
 - Hosting availability depends on active infrastructure and model quota.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for system design details.
+
+## Test Login
+
+Public reviewer account:
+
+- Email: twiggy.demo2026@example.com
+- Password: TwiggyDemo2026!
+- City: Bengaluru
+
+This is an intentionally public, non-privileged demo account.
+Reviewers can also register a fresh account.
+
+Configuration template: [.env.example](.env.example).
+
+## Feature Status
+
+| Feature | Status |
+|---|---|
+| Authentication and profiles | Implemented |
+| Catalogue search and discovery | Implemented |
+| Eight remote MCP tools | Implemented |
+| LangGraph conversational agent | Implemented |
+| Dietary, allergen and budget validation | Implemented |
+| Checkout confirmation | Implemented |
+| Order tracking and cancellation | Implemented |
+| Saved conversations | Implemented |
+| Streaming responses | Implemented |
+| Personalized recommendations | Implemented |
+| Live order notifications | Implemented |
+| Voice input and playback | Browser-dependent |
+| Roman-script Hinglish | Supported common commands |
+| Time and weather recommendations | Implemented |
+| Multi-user group ordering | Implemented |
+| Backend tests | 922 passed |
+| Official sample intent evaluation | 22/25 passed (88%) |
+
+## AI Usage Log
+
+ChatGPT was used as an AI-assisted development partner for architecture
+planning, implementation guidance, code generation, debugging,
+regression tests and documentation.
+
+I executed the implementation, tested application behavior,
+reviewed evaluation outcomes, verified multi-user workflows,
+and deployed the system using GitHub and Railway.
+
+All reported test and evaluation results come from recorded
+execution rather than generated or hypothetical results.
