@@ -7,6 +7,7 @@ from backend.app import models
 from backend.app.db.base import Base
 
 EXPECTED_TABLES = {
+    "group_orders",
     "users",
     "addresses",
     "restaurants",
@@ -22,6 +23,7 @@ EXPECTED_TABLES = {
 
 
 EXPECTED_MODELS = {
+    "GroupOrder",
     "Address",
     "Cart",
     "CartItem",

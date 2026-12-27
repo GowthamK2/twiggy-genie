@@ -1,3 +1,4 @@
+import GroupOrderPanel from './GroupOrderPanel'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useVoice } from './voice'
@@ -421,7 +422,12 @@ function App() {
       setConversation(history.conversation)
       const restored: Message[] = []
       for (const record of [...history.messages].sort((a, b) => a.sequence - b.sequence)) {
-        const content = record.payload?.data?.content
+        const payload = record.payload as {
+          content?: unknown
+          data?: { content?: unknown }
+        } | null | undefined
+
+        const content = payload?.content ?? payload?.data?.content
         if ((record.role === 'human' || record.role === 'ai') && typeof content === 'string') {
           restored.push({ id: record.id, role: record.role, text: content })
         }
@@ -526,6 +532,31 @@ function App() {
       } }
   }
 
+  async function clearActiveCart() {
+    if (busy || cartBusy || !cart?.cart_id) return
+
+    if (!window.confirm(
+      'Clear this cart and its order-specific restrictions? Your saved profile preferences will remain unchanged.'
+    )) return
+
+    setCartBusy(true)
+    setError('')
+
+    try {
+      const updated = await api.clearCart(token)
+
+      if (sessionRef.current !== token) return
+
+      setCart(updated)
+      setPending(null)
+      setRecommendations([])
+    } catch (err) {
+      setError(explain(err))
+    } finally {
+      if (sessionRef.current === token) setCartBusy(false)
+    }
+  }
+
   async function changeQuantity(dishId: string, quantity: number) {
     if (busy || cartBusy) return
     setCartBusy(true); setError('')
@@ -602,6 +633,19 @@ function App() {
         <button className="icon-button mobile-menu" aria-label="Open sidebar" onClick={() => setSidebarOpen(true)}><Menu /></button>
         <div className="topbar-title"><strong>{view === 'chat' ? 'Genie assistant' : 'Order tracking'}</strong><small>Simulated food delivery</small></div>
         <div className="topbar-actions">
+          <GroupOrderPanel
+            key={token}
+            token={token}
+            city={address?.city}
+            disabled={busy || cartBusy}
+            onMerged={updated => {
+              if (sessionRef.current !== token) return
+              setCart(updated)
+              setPending(null)
+              setView('chat')
+            }}
+          />
+
           <button className="location-button" onClick={() => setSettings(true)}><MapPin size={17} /><span>{address ? address.city : 'Set delivery address'}</span><ChevronDown size={14} /></button>
           <button className="icon-button mobile-cart-button" aria-label="Show cart" onClick={() => setMobileCart(true)}><ShoppingBag size={20} />{(cart?.item_count ?? 0) > 0 && <span className="cart-dot">{cart?.item_count}</span>}</button>
         </div>
@@ -760,6 +804,15 @@ function App() {
         <div className="cost-row"><span>Subtotal</span><strong>{rupees(cart?.subtotal)}</strong></div>
         <div className="cost-row"><span>Delivery fee</span><strong>{rupees(cart?.delivery_fee)}</strong></div>
         <div className="cost-row grand-total"><span>Total</span><strong>{rupees(cart?.total)}</strong></div>
+        {cart?.cart_id && (
+          <button
+            className="secondary wide"
+            disabled={busy || cartBusy}
+            onClick={() => void clearActiveCart()}
+          >
+            <Trash2 size={16} /> Clear cart
+          </button>
+        )}
         <button className="primary wide checkout-button" disabled={busy || cartBusy || !cart?.checkout_allowed || !cart.items.length} onClick={() => { setMobileCart(false); void sendMessage('Place my order') }}>Review checkout <ArrowRight size={18} /></button>
         <div className="safe-caption"><ShieldCheck size={16} /> Orders require explicit confirmation.</div>
       </div>

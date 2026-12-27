@@ -48,7 +48,56 @@ async function request<T>(
   return data as T
 }
 
+
+export interface GroupItem {
+  dish_id: string
+  dish_name: string
+  restaurant_name: string
+  quantity: number
+  unit_price: string
+  line_total: string
+}
+
+export interface GroupMember {
+  name: string
+  is_host: boolean
+  is_you: boolean
+  shared: boolean
+  items: GroupItem[]
+  subtotal: string
+}
+
+export interface GroupOrder {
+  group_id: string
+  city: string
+  status: 'open' | 'merged' | 'expired'
+  version: number
+  expires_at: string
+  is_host: boolean
+  members: GroupMember[]
+  total: string
+  can_merge: boolean
+}
+
+export interface GroupMergeResult {
+  group: GroupOrder
+  cart: Cart
+}
+
 export const api = {
+  createGroup: (token: string, city: string) =>
+    request<GroupOrder>('/groups', token, 'POST', { city }),
+  joinGroup: (token: string, id: string) =>
+    request<GroupOrder>(`/groups/${encodeURIComponent(id)}/join`, token, 'POST'),
+  getGroup: (token: string, id: string) =>
+    request<GroupOrder>(`/groups/${encodeURIComponent(id)}`, token),
+  shareGroupCart: (token: string, id: string) =>
+    request<GroupOrder>(`/groups/${encodeURIComponent(id)}/selection`, token, 'PUT'),
+  mergeGroup: (token: string, id: string, version: number) =>
+    request<GroupMergeResult>(`/groups/${encodeURIComponent(id)}/merge`, token, 'POST', {
+      expected_version: version,
+    }),
+
   signup: (body: unknown) => request<AuthResponse>('/auth/signup', undefined, 'POST', body),
   login: (body: { email: string; password: string }) =>
     request<AuthResponse>('/auth/login', undefined, 'POST', body),
@@ -76,6 +125,8 @@ export const api = {
   cart: (token: string) => request<Cart>('/cart', token),
   setQuantity: (token: string, dishId: string, quantity: number) =>
     request<Cart>(`/cart/items/${encodeURIComponent(dishId)}`, token, 'PATCH', { quantity }),
+  clearCart: (token: string) =>
+    request<Cart>('/cart', token, 'DELETE'),
   removeItem: (token: string, dishId: string) =>
     request<Cart>(`/cart/items/${encodeURIComponent(dishId)}`, token, 'DELETE'),
   orders: (token: string) => request<Page<Order>>('/orders?limit=30', token),
