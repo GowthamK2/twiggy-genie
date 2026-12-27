@@ -337,3 +337,87 @@ small { font-size: .78rem; }
   border-color: #e8c8bf;
   color: #8b362e;
 }
+
+
+.voice-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.voice-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid #cedecc;
+  border-radius: 10px;
+  background: #f3f7ef;
+  color: #28553e;
+  cursor: pointer;
+}
+
+.voice-control:hover:not(:disabled) {
+  background: #e2eedc;
+}
+
+.voice-control:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.mic-toggle {
+  width: 44px;
+  height: 44px;
+}
+
+.mic-toggle.recording {
+  color: #b42318;
+  background: #fff0ec;
+  border-color: #e9aaa2;
+}
+
+.voice-language {
+  max-width: 100px;
+  padding: 8px;
+  border: 1px solid #cedecc;
+  border-radius: 8px;
+  background: #fff;
+  color: #28553e;
+  font-size: 12px;
+}
+
+.read-aloud {
+  margin-top: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+
+.voice-listening,
+.voice-error {
+  margin: 4px 0 8px;
+  font-size: 12px;
+}
+
+.voice-listening {
+  color: #28553e;
+}
+
+.voice-error {
+  color: #b42318;
+}
+
+@media (max-width: 600px) {
+  .voice-actions {
+    gap: 5px;
+  }
+
+  .voice-language {
+    max-width: 78px;
+  }
+
+  .composer-footer {
+    flex-wrap: wrap;
+  }
+}

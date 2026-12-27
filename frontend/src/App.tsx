@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { useVoice } from './voice'
 import { api, ApiError, timedChat, streamOrderEvents } from './api'
 import type { OrderStatusUpdate } from './api'
 import {
   ArrowRight, ArrowUp, Archive, Check, ChevronDown, CircleCheck, Clock3,
   Leaf, LoaderCircle, LogOut, MapPin, Menu, Minus, Plus, ReceiptText,
   Settings2, ShieldCheck, ShoppingBag, Sparkles, Trash2, Truck,
-  UtensilsCrossed, X,
+  UtensilsCrossed, X, Mic, MicOff, Volume2, Square,
 } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -269,6 +270,12 @@ function App() {
   const [cartBusy, setCartBusy] = useState(false)
   const [error, setError] = useState('')
   const [view, setView] = useState<'chat' | 'orders'>('chat')
+  const voice = useVoice(
+    `${token}-${view}-${conversation?.id ?? ''}-${busy}`,
+    text => setDraft(previous =>
+      `${previous.trimEnd()} ${text}`.trim().slice(0, 4000)
+    ),
+  )
   const [settings, setSettings] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [mobileCart, setMobileCart] = useState(false)
@@ -623,6 +630,18 @@ function App() {
               <div className="message-body">
                 <small className="message-author">{message.role === 'ai' ? 'Genie' : 'You'}</small>
                 {message.role === 'human' ? <div className="human-text">{message.text}</div> : <div className="markdown"><ReactMarkdown remarkPlugins={[remarkGfm]}>{message.text}</ReactMarkdown></div>}
+                {message.role === 'ai' && voice.canSpeak && (
+                  <button
+                    type="button"
+                    className="voice-control read-aloud"
+                    disabled={voice.listening}
+                    onClick={() => voice.toggleSpeaking(String(message.id), message.text)}
+                  >
+                    {voice.speakingId === String(message.id)
+                      ? <><Square size={15} /> Stop speaking</>
+                      : <><Volume2 size={15} /> Read aloud</>}
+                  </button>
+                )}
               </div>
             </article>)}
             {busy && streamedReply && <article className="message ai">
@@ -683,8 +702,40 @@ function App() {
         <div className="composer-area">
           <form className="composer" onSubmit={submit}>
             <textarea value={draft} rows={2} maxLength={4000} onChange={e => setDraft(e.target.value)} placeholder="Ask Genie to find food, edit your cart, or order…" aria-label="Chat message"
-              onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void sendMessage(draft) } }} />
-            <div className="composer-footer"><span>Catalogue data only. Review allergens and order totals.</span><button className="send-button" aria-label="Send message" disabled={!draft.trim() || busy || cartBusy}>{busy ? <LoaderCircle className="spin" size={20} /> : <ArrowUp size={21} />}</button></div>
+              onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (!voice.listening) void sendMessage(draft) } }} />
+            {voice.error && <p className="voice-error" role="status">{voice.error}</p>}
+            {voice.listening && <p className="voice-listening" role="status">Listening... review the transcript before sending.</p>}
+            <div className="composer-footer">
+              <span>Catalogue data only. Review allergens and order totals.</span>
+              <div className="voice-actions">
+                <select
+                  className="voice-language"
+                  aria-label="Voice language"
+                  value={voice.language}
+                  disabled={voice.listening || Boolean(voice.speakingId)}
+                  onChange={e => voice.setLanguage(e.target.value)}
+                >
+                  <option value="en-IN">English</option>
+                  <option value="hi-IN">Hindi</option>
+                  <option value="ta-IN">Tamil</option>
+                </select>
+                <button
+                  type="button"
+                  className={`voice-control mic-toggle ${voice.listening ? 'recording' : ''}`}
+                  disabled={!voice.canListen || busy || cartBusy}
+                  aria-label={voice.listening ? 'Stop listening' : 'Start voice input'}
+                  title={voice.canListen ? 'Voice input' : 'Voice input unavailable in this browser'}
+                  aria-pressed={voice.listening}
+                  onClick={voice.toggleListening}
+                >
+                  {voice.listening ? <MicOff size={20} /> : <Mic size={20} />}
+                </button>
+                <button className="send-button" aria-label="Send message"
+                  disabled={!draft.trim() || busy || cartBusy || voice.listening}>
+                  {busy ? <LoaderCircle className="spin" size={20} /> : <ArrowUp size={21} />}
+                </button>
+              </div>
+            </div>
           </form>
         </div>
       </>}
