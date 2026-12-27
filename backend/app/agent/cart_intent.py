@@ -114,16 +114,20 @@ def resolve_recommendation(
 
         return recommendations[position - 1], None
 
-    normalized = normalize_text(reference).casefold()
+    def normalize_dish_name(value: str) -> str:
+        value = value.replace("(", " ").replace(")", " ")
+        return normalize_text(value).casefold()
+
+    normalized = normalize_dish_name(reference)
 
     matches = {
         recommendation.dish_id: recommendation
         for recommendation in recommendations
         if (
             recommendation.dish_id.casefold() == normalized
-            or normalize_text(
+            or normalize_dish_name(
                 recommendation.name
-            ).casefold() == normalized
+            ) == normalized
         )
     }
 
@@ -194,6 +198,52 @@ def parse_quantity(
     return 1, expression
 
 
+
+def normalize_hinglish_cart_command(text: str) -> str:
+    if re.search(
+        r"\b(?:nahi|nahin|mat)\b",
+        text,
+        re.IGNORECASE,
+    ):
+        return text
+
+    if re.fullmatch(
+        r"(?:mera\s+)?cart\s+(?:dikhao|dikao|dikhaiye|dikaiye|dekhao)[.!]?",
+        text,
+        re.IGNORECASE,
+    ):
+        return "view cart"
+
+    match = re.fullmatch(
+        r"(?P<reference>.+?)\s+(?:ko\s+)?"
+        r"(?:mere\s+)?cart\s+(?:mein|me|mai)\s+"
+        r"(?:daalo|dalo|add\s+karo)[.!]?",
+        text,
+        re.IGNORECASE,
+    )
+
+    if match is None:
+        match = re.fullmatch(
+            r"(?P<reference>D\d{4})\s+add\s+karo[.!]?",
+            text,
+            re.IGNORECASE,
+        )
+
+    if match is None:
+        return text
+
+    reference = match.group("reference")
+
+    reference = re.sub(
+        r"^pehl[ai](?:\s+(?:option|dish|one))?$",
+        "first option",
+        reference,
+        flags=re.IGNORECASE,
+    )
+
+    return f"add {reference} to my cart"
+
+
 def resolve_cart_intent(
     message: str,
     context: ConversationContext,
@@ -202,7 +252,7 @@ def resolve_cart_intent(
 ) -> CartIntent:
     """Resolve explicit cart instructions without executing them."""
 
-    text = normalize_text(message)
+    text = normalize_hinglish_cart_command(normalize_text(message))
 
     # Voice transcripts may include an affirmative prefix.
     # This does not constitute checkout approval.

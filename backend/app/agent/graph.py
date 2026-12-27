@@ -17,12 +17,14 @@ from pydantic import ValidationError
 
 from backend.app.agent.discovery_guard import guard_discovery_arguments
 from backend.app.agent.discovery_response_guard import (
+    NO_MATCH_RESPONSE,
     guard_discovery_response,
 )
 from backend.app.agent.grounded_discovery import (
     complete_grounded_discovery,
     plan_grounded_discovery,
 )
+from backend.app.agent.hinglish_response import localize_hinglish_discovery
 from backend.app.agent.input_state import build_initial_state
 from backend.app.agent.llm_provider import create_llm
 from backend.app.agent.mcp_client import (
@@ -34,6 +36,7 @@ from backend.app.agent.message_codec import sanitize_text
 from backend.app.agent.preference_memory import (
     PreferenceMemoryError,
     apply_user_preferences,
+    is_hinglish,
 )
 from backend.app.agent.prompts import (
     DISCOVERY_SYSTEM_PROMPT,
@@ -712,6 +715,14 @@ async def run_agent(
         )
 
     result["conversation_context"] = effective_context
+
+    if is_hinglish(user_message) and (
+        result.get("grounded_response_generated") is True
+        or result["final_response"] == NO_MATCH_RESPONSE
+    ):
+        result["final_response"] = localize_hinglish_discovery(
+            result["final_response"]
+        )
 
     result["final_response"] = sanitize_text(
         result["final_response"],

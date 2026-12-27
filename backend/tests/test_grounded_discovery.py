@@ -911,3 +911,47 @@ async def test_personalized_graph_preserves_safety(
     assert [
         item.dish_id for item in recommendations
     ] == ["D0002", "D0001"]
+
+
+
+@pytest.mark.asyncio
+async def test_hinglish_grounded_graph(monkeypatch):
+    _, executed = install_fake_discovery(
+        monkeypatch,
+        make_payload([
+            make_dish("D0001"),
+            make_dish("D0002"),
+        ]),
+        {
+            "diet": "nonveg",
+            "max_price": 500,
+            "limit": 2,
+        },
+    )
+
+    result = await agent_graph.run_agent(
+        "synthetic-test-token",
+        "Mujhe Bengaluru mein teekha shakahari khana chahiye, "
+        "300 rupaye ke andar, bina moongfali.",
+    )
+
+    assert len(executed) == 1
+
+    arguments = executed[0][1]
+
+    assert arguments["diet"] == "veg"
+    assert float(arguments["max_price"]) == 300
+    assert arguments["exclude_allergens"] == ["peanut"]
+
+    assert result["grounded_response_generated"] is True
+    assert "Yeh matching dishes hain" in result["final_response"]
+    assert "Dish ID: D0001" in result["final_response"]
+
+    recommendations = extract_recent_recommendations(
+        result["messages"]
+    )
+
+    assert recommendations is not None
+    assert [
+        item.dish_id for item in recommendations
+    ] == ["D0001", "D0002"]

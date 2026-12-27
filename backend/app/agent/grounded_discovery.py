@@ -74,34 +74,53 @@ def is_history_only_discovery(message: str) -> bool:
 
 
 def is_simple_discovery(message: str) -> bool:
-    """Identify straightforward English dish searches."""
+    """Identify straightforward English and Hinglish searches."""
 
     if is_history_only_discovery(message):
         return True
 
-    text = HISTORY_REFERENCE.sub('', message).strip().lower()
+    text = HISTORY_REFERENCE.sub("", message).strip().lower()
 
-    if not re.match(
-        r"^(?:please\s+)?"
-        r"(?:find|search|show|list|recommend|suggest)\b",
-        text,
-    ):
+    english_request = bool(
+        re.match(
+            r"^(?:please\s+)?"
+            r"(?:find|search|show|list|recommend|suggest)\b",
+            text,
+        )
+        and re.search(
+            r"\b(?:food|dish|dishes|meal|meals|"
+            r"option|options)\b",
+            text,
+        )
+    )
+
+    hinglish_request = bool(
+        re.search(
+            r"\b(?:khana|khaana|food|dish|dishes|"
+            r"meal|meals|option|options)\b",
+            text,
+        )
+        and (
+            (
+                re.search(r"\bmujhe\b", text)
+                and re.search(r"\bchahiye\b", text)
+            )
+            or re.search(
+                r"\b(?:dikhao|dikhaiye|batao|bataiye)\b",
+                text,
+            )
+        )
+    )
+
+    if not english_request and not hinglish_request:
         return False
 
-    if not re.search(
-        r"\b(?:food|dish|dishes|meal|meals|"
-        r"option|options)\b",
-        text,
-    ):
-        return False
-
-    # Leave requests requiring richer reasoning or
-    # unsupported commerce actions to the normal graph.
     return not bool(
         re.search(
             r"\b(?:order|cart|checkout|buy|purchase|"
             r"pay|cancel|track|compare|versus|"
-            r"why|how|address)\b",
+            r"why|how|address|payment|daalo|dalo|"
+            r"kharid|mangwao|kaise|kyun)\b",
             text,
         )
     )
@@ -342,7 +361,7 @@ def render_grounded_response(
             f"   - Cuisine: {item.cuisine}\n"
             f"   - Diet: {item.veg_type}\n"
             f"   - Spice level: {item.spice_level}/5\n"
-            f"   - Catalogue allergens: {allergens}"
+            f"   - Catalogue allergens: {allergens}\n"
             f"   - Dish ID: {item.id}"
         )
 
