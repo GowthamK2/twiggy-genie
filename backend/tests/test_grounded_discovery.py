@@ -955,3 +955,82 @@ async def test_hinglish_grounded_graph(monkeypatch):
     assert [
         item.dish_id for item in recommendations
     ] == ["D0001", "D0002"]
+
+
+
+@pytest.mark.asyncio
+async def test_contextual_grounded_graph(monkeypatch):
+    from backend.app.agent.preference_memory import (
+        parse_explicit_preferences,
+    )
+    from backend.app.services.meal_context_service import (
+        MealContext,
+        WeatherSnapshot,
+    )
+
+    payload = make_payload([
+        make_dish("D0001"),
+        make_dish("D0002"),
+    ])
+
+    items = payload["matching_dishes"]["items"]
+
+    items[0]["name"] = "Masala Dosa"
+    items[1]["name"] = "Samosa"
+
+    model, executed = install_fake_discovery(
+        monkeypatch,
+        payload,
+    )
+
+    async def fake_context(city, *, weather_requested):
+        assert city == "Bengaluru"
+        assert weather_requested is True
+
+        return MealContext(
+            city=city,
+            period="evening snack",
+            local_time="16:00",
+            weather_requested=True,
+            weather=WeatherSnapshot(
+                20.0, "rainy or stormy"
+            ),
+        )
+
+    monkeypatch.setattr(
+        agent_graph,
+        "load_meal_context",
+        fake_context,
+    )
+
+    context = parse_explicit_preferences(
+        "Find vegetarian food under Rs.250. No peanuts."
+    )
+
+    result = await agent_graph.run_agent(
+        "synthetic-test-token",
+        "Recommend food based on current time and weather",
+        context=context,
+        default_city="Bengaluru",
+    )
+
+    assert len(executed) == 1
+    assert model.calls == 0
+
+    arguments = executed[0][1]
+
+    assert arguments["diet"] == "veg"
+    assert float(arguments["max_price"]) == 250
+    assert arguments["exclude_allergens"] == ["peanut"]
+
+    assert result["grounded_response_generated"] is True
+    assert "Open-Meteo" in result["final_response"]
+
+    recommendations = extract_recent_recommendations(
+        result["messages"]
+    )
+
+    assert recommendations is not None
+    assert [
+        item.dish_id for item in recommendations
+    ] == ["D0002", "D0001"]

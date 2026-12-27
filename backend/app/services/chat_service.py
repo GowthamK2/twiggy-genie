@@ -23,6 +23,7 @@ from backend.app.security.tokens import (
     TokenValidationError,
     decode_access_token,
 )
+from backend.app.services.address_service import list_addresses
 from backend.app.services.chat_cart_service import process_cart_turn
 from backend.app.services.chat_checkout_service import process_checkout_turn
 from backend.app.services.conversation_service import (
@@ -32,6 +33,7 @@ from backend.app.services.conversation_service import (
     get_owned_conversation,
     require_active_conversation,
 )
+from backend.app.services.meal_context_service import requests_meal_context
 from backend.app.services.order_preference_service import load_order_preferences
 
 
@@ -158,6 +160,20 @@ async def process_chat(
 
         order_preferences = load_order_preferences(db, user_id)
 
+        default_city = None
+
+        if requests_meal_context(request.message):
+            addresses = list_addresses(db, user_id)
+
+            default_city = next(
+                (
+                    address.city
+                    for address in addresses
+                    if address.is_default
+                ),
+                None,
+            )
+
         # Release the read transaction before
         # awaiting the external language model.
         db.rollback()
@@ -212,6 +228,11 @@ async def process_chat(
                 **(
                     {"order_preferences": order_preferences}
                     if order_preferences.has_history
+                    else {}
+                ),
+                **(
+                    {"default_city": default_city}
+                    if default_city is not None
                     else {}
                 ),
             )

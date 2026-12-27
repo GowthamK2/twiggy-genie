@@ -51,6 +51,12 @@ from backend.app.agent.tool_registry import (
 )
 from backend.app.core.config import get_settings
 from backend.app.schemas.conversation import ConversationContext
+from backend.app.services.meal_context_service import (
+    MealContext,
+    is_context_only_discovery,
+    load_meal_context,
+    requests_meal_context,
+)
 from backend.app.services.order_preference_service import OrderPreferences
 
 DISCOVERY_TOOLS = frozenset(
@@ -177,6 +183,7 @@ async def build_agent_graph(
     *,
     context: ConversationContext | None = None,
     order_preferences: OrderPreferences | None = None,
+    meal_context: MealContext | None = None,
 ) -> Any:
 
     effective_context = context or ConversationContext()
@@ -253,7 +260,13 @@ async def build_agent_graph(
 
         if (
             state["iteration_count"] == 0
-            and is_history_only_discovery(user_message)
+            and (
+                is_history_only_discovery(user_message)
+                or (
+                    meal_context is not None
+                    and is_context_only_discovery(user_message)
+                )
+            )
         ):
             response = AIMessage(
                 content="",
@@ -261,7 +274,11 @@ async def build_agent_graph(
                     {
                         "name": "search_restaurants",
                         "args": {"limit": 5},
-                        "id": "personalized-history-search",
+                        "id": (
+                            "contextual-food-search"
+                            if meal_context is not None
+                            else "personalized-history-search"
+                        ),
                         "type": "tool_call",
                     }
                 ],
@@ -440,6 +457,7 @@ async def build_agent_graph(
                                 [],
                             ),
                             order_preferences=order_preferences,
+                            meal_context=meal_context,
                         )
 
                     if plan is not None:
@@ -628,6 +646,7 @@ async def run_agent(
     history: Sequence[BaseMessage] | None = None,
     context: ConversationContext | None = None,
     order_preferences: OrderPreferences | None = None,
+    default_city: str | None = None,
 ) -> AgentState:
 
     initial_state = build_initial_state(
@@ -688,6 +707,16 @@ async def run_agent(
 
     initial_state["conversation_context"] = effective_context
 
+    meal_context = None
+
+    if requests_meal_context(user_message):
+        meal_context = await load_meal_context(
+            effective_context.city or default_city,
+            weather_requested=(
+                "weather" in user_message.casefold()
+            ),
+        )
+
     settings = get_settings()
 
     async with open_twiggy_mcp_client(
@@ -700,6 +729,11 @@ async def run_agent(
             **(
                 {"order_preferences": order_preferences}
                 if order_preferences is not None
+                else {}
+            ),
+            **(
+                {"meal_context": meal_context}
+                if meal_context is not None
                 else {}
             ),
         )

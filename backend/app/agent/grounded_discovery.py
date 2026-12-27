@@ -15,6 +15,10 @@ from backend.app.schemas.catalogue import (
 from backend.app.schemas.conversation import (
     RecentRecommendation,
 )
+from backend.app.services.meal_context_service import (
+    MealContext,
+    is_context_only_discovery,
+)
 from backend.app.services.order_preference_service import OrderPreferences
 
 HISTORY_REFERENCE = re.compile(
@@ -38,6 +42,7 @@ class GroundedDiscoveryPlan:
     exclude_dish_ids: frozenset[str]
     order_preferences: OrderPreferences | None = None
     history_requested: bool = False
+    meal_context: MealContext | None = None
 
 
 @dataclass(frozen=True)
@@ -147,13 +152,20 @@ def plan_grounded_discovery(
     previous_dish_ids: Sequence[str] = (),
     *,
     order_preferences: OrderPreferences | None = None,
+    meal_context: MealContext | None = None,
 ) -> GroundedDiscoveryPlan | None:
     """Prepare a bounded discovery request."""
 
     if tool_name not in RESULT_FIELDS:
         return None
 
-    if not is_simple_discovery(user_message):
+    if not (
+        is_simple_discovery(user_message)
+        or (
+            meal_context is not None
+            and is_context_only_discovery(user_message)
+        )
+    ):
         return None
 
     limit = arguments.get("limit", 5)
@@ -227,7 +239,11 @@ def plan_grounded_discovery(
         # Retrieve a wider pool without altering safety filters.
         prepared["limit"] = min(100, max(prepared["limit"], 30))
 
+    if meal_context is not None:
+        prepared["limit"] = min(100, max(prepared["limit"], 60))
+
     return GroundedDiscoveryPlan(
+        meal_context=meal_context,
         arguments=prepared,
         display_limit=limit,
         exclude_dish_ids=excluded_ids,
@@ -258,6 +274,12 @@ def select_recommendations(
                 item.restaurant_id,
                 item.cuisine,
             ),
+            reverse=True,
+        )
+
+    if plan.meal_context is not None:
+        candidates.sort(
+            key=lambda item: plan.meal_context.score(item.name),
             reverse=True,
         )
 
@@ -466,6 +488,24 @@ def complete_grounded_discovery(
             "No usable order-history preference matched "
             "these results. Showing current eligible options."
             "\n\n" + response
+        )
+
+    if plan.meal_context is not None:
+        note = (
+            "Matching dishes ranked using meal and weather preferences."
+            if any(
+                plan.meal_context.score(item.name)
+                for item in selected
+            )
+            else "No contextual preference matched the available dishes."
+        )
+
+        response = (
+            plan.meal_context.summary()
+            + "\n\n"
+            + note
+            + "\n\n"
+            + response
         )
 
     return GroundedDiscoveryResult(
