@@ -16,10 +16,15 @@ from mcp.shared.exceptions import McpError
 from pydantic import ValidationError
 
 from backend.app.agent.discovery_guard import guard_discovery_arguments
+from backend.app.agent.discovery_response_guard import (
+    NO_MATCH_RESPONSE,
+    guard_discovery_response,
+)
 from backend.app.agent.grounded_discovery import (
     complete_grounded_discovery,
     plan_grounded_discovery,
 )
+from backend.app.agent.hinglish_response import localize_hinglish_discovery
 from backend.app.agent.input_state import build_initial_state
 from backend.app.agent.llm_provider import create_llm
 from backend.app.agent.mcp_client import (
@@ -31,6 +36,7 @@ from backend.app.agent.message_codec import sanitize_text
 from backend.app.agent.preference_memory import (
     PreferenceMemoryError,
     apply_user_preferences,
+    is_hinglish,
 )
 from backend.app.agent.prompts import (
     DISCOVERY_SYSTEM_PROMPT,
@@ -45,6 +51,13 @@ from backend.app.agent.tool_registry import (
 )
 from backend.app.core.config import get_settings
 from backend.app.schemas.conversation import ConversationContext
+from backend.app.services.meal_context_service import (
+    MealContext,
+    is_context_only_discovery,
+    load_meal_context,
+    requests_meal_context,
+)
+from backend.app.services.order_preference_service import OrderPreferences
 
 DISCOVERY_TOOLS = frozenset(
     {
@@ -169,6 +182,8 @@ async def build_agent_graph(
     client: TwiggyMCPClient,
     *,
     context: ConversationContext | None = None,
+    order_preferences: OrderPreferences | None = None,
+    meal_context: MealContext | None = None,
 ) -> Any:
 
     effective_context = context or ConversationContext()
@@ -187,6 +202,14 @@ async def build_agent_graph(
         + "\nPreserve these restrictions. "
         "Tool arguments may be tightened by the backend."
     )
+
+    if order_preferences and order_preferences.has_history:
+        system_prompt += (
+            "\nFor food recommendations based on past orders, "
+            "search the current eligible catalogue. "
+            "The backend ranks matching dishes using order history. "
+            "Do not invent historical orders or change safety constraints."
+        )
 
     settings = get_settings()
 
@@ -221,14 +244,55 @@ async def build_agent_graph(
                 ),
             }
 
-        response = await bound_llm.ainvoke(
-            [
-                SystemMessage(
-                    content=system_prompt
-                ),
-                *state["messages"],
-            ]
+        user_message = next(
+            (
+                entry.content
+                for entry in reversed(state["messages"])
+                if isinstance(entry, HumanMessage)
+                and isinstance(entry.content, str)
+            ),
+            "",
         )
+
+        from backend.app.agent.grounded_discovery import (
+            is_history_only_discovery,
+        )
+
+        if (
+            state["iteration_count"] == 0
+            and (
+                is_history_only_discovery(user_message)
+                or (
+                    meal_context is not None
+                    and is_context_only_discovery(user_message)
+                )
+            )
+        ):
+            response = AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "search_restaurants",
+                        "args": {"limit": 5},
+                        "id": (
+                            "contextual-food-search"
+                            if meal_context is not None
+                            else "personalized-history-search"
+                        ),
+                        "type": "tool_call",
+                    }
+                ],
+            )
+
+        else:
+            response = await bound_llm.ainvoke(
+                [
+                    SystemMessage(
+                        content=system_prompt
+                    ),
+                    *state["messages"],
+                ]
+            )
 
         updates: dict[str, Any] = {
             "messages": [response],
@@ -279,10 +343,24 @@ async def build_agent_graph(
             return updates
 
         if not response.tool_calls:
-            updates["final_response"] = (
+            response_text = (
                 extract_response_text(response)
                 or "I could not generate an answer."
             )
+
+            protected_response = guard_discovery_response(
+                response_text,
+                state["messages"],
+            )
+
+            updates["final_response"] = protected_response
+
+            if protected_response != response_text:
+                updates["messages"] = [
+                    response.model_copy(
+                        update={"content": protected_response}
+                    )
+                ]
 
             updates["stop_reason"] = "completed"
 
@@ -378,6 +456,8 @@ async def build_agent_graph(
                                 "previous_recommendation_ids",
                                 [],
                             ),
+                            order_preferences=order_preferences,
+                            meal_context=meal_context,
                         )
 
                     if plan is not None:
@@ -565,6 +645,8 @@ async def run_agent(
     *,
     history: Sequence[BaseMessage] | None = None,
     context: ConversationContext | None = None,
+    order_preferences: OrderPreferences | None = None,
+    default_city: str | None = None,
 ) -> AgentState:
 
     initial_state = build_initial_state(
@@ -625,6 +707,16 @@ async def run_agent(
 
     initial_state["conversation_context"] = effective_context
 
+    meal_context = None
+
+    if requests_meal_context(user_message):
+        meal_context = await load_meal_context(
+            effective_context.city or default_city,
+            weather_requested=(
+                "weather" in user_message.casefold()
+            ),
+        )
+
     settings = get_settings()
 
     async with open_twiggy_mcp_client(
@@ -634,6 +726,16 @@ async def run_agent(
         graph = await build_agent_graph(
             client,
             context=effective_context,
+            **(
+                {"order_preferences": order_preferences}
+                if order_preferences is not None
+                else {}
+            ),
+            **(
+                {"meal_context": meal_context}
+                if meal_context is not None
+                else {}
+            ),
         )
 
         result = await graph.ainvoke(
@@ -647,6 +749,14 @@ async def run_agent(
         )
 
     result["conversation_context"] = effective_context
+
+    if is_hinglish(user_message) and (
+        result.get("grounded_response_generated") is True
+        or result["final_response"] == NO_MATCH_RESPONSE
+    ):
+        result["final_response"] = localize_hinglish_discovery(
+            result["final_response"]
+        )
 
     result["final_response"] = sanitize_text(
         result["final_response"],

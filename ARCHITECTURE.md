@@ -319,8 +319,50 @@ The interface does not expose raw, unvalidated model output.
 The cart panel reflects authoritative server state. It is not an
 independent client-only shopping cart.
 
-Order tracking refreshes through polling. Status notifications pushed
-into the chat through SSE or WebSockets are not currently implemented.
+Order tracking uses polling alongside authenticated chat SSE updates.
+
+### Final Enhancement Integrations
+
+```mermaid
+flowchart LR
+    UI[React workspace] --> Group[Group ordering API]
+    UI --> Events[Authenticated order SSE]
+    UI --> Voice[Browser speech APIs]
+    Chat[Chat service] --> Context[Meal context service]
+    Context --> Weather[Open-Meteo]
+    Chat --> Agent[LangGraph agent]
+    History[Past order history] --> Agent
+    Agent --> Safety[Safety validation]
+    Group --> Cart[Shared cart service]
+    Cart --> Safety
+    Group --> DB[(PostgreSQL)]
+    Events --> DB
+```
+
+
+Order history contributes to recommendation ranking without weakening
+catalogue, dietary, allergen or budget restrictions.
+
+The meal context service combines local meal periods and city-level
+weather estimates. If weather is unavailable, time context can still
+be used.
+
+Authenticated order notifications are delivered through SSE.
+The separate order tracking screen retains polling.
+
+Group orders store membership and selection snapshots in PostgreSQL.
+Invitations expire after 24 hours and support up to 10 participants.
+The host merges guest selections after membership, version, city,
+cart freshness and safety checks. Transactions are atomic, and
+merging does not place an order.
+
+Browser speech recognition produces editable transcripts. Speech
+playback and supported Hinglish commands reuse existing validation
+and conversational handlers.
+
+Conversation history exposes public human and final AI text rather
+than internal tool messages. Explicit cart reset abandons the active
+cart and invalidates its previous confirmation state.
 
 ## 10. Deployment Architecture
 
@@ -363,7 +405,7 @@ Testing covers application behavior, database integration, commerce
 safety, conversation concurrency, confirmation handling, MCP operations
 and order lifecycle behavior.
 
-Latest recorded result: 884 automated tests passed.
+Latest recorded result: 922 automated backend tests passed.
 
 The frontend passes TypeScript compilation, production build and
 ESLint checks. The backend passes Ruff lint checks.
@@ -372,8 +414,8 @@ The official evaluation runner uses fresh synthetic users and checks
 real API outcomes rather than relying entirely on subjective LLM
 judgment.
 
-The improved evaluation run achieved 21 successful tasks out of 25,
-with zero observed constraint violations and one transport error.
+The final run achieved 22 successful tasks out of 25 (88%),
+with zero observed constraint violations and transport errors.
 
 The detailed metrics, reproducibility command and failure analysis
 are documented in README.md. Raw reports are stored under evaluations/.
@@ -400,9 +442,11 @@ are documented in README.md. Raw reports are stored under evaluations/.
   first-party cart or checkout operation.
 - Allergen guarantees are limited to the supplied dataset.
 - Delivery estimates and fulfilment are simulated.
-- Order tracking uses polling instead of push notifications in chat.
-- Past-order preference recommendations and bonus features are not
-  claimed as implemented.
+- Group ordering uses selection snapshots and manual refresh.
+- Voice support depends on browser capabilities.
+- Hinglish support is limited to supported commands.
+- Weather estimates depend on Open-Meteo availability.
+- Three final evaluation cases have recommendation relevance failures.
 - Hosting availability depends on active Railway and Neon services
   and the configured LLM provider quota.
 

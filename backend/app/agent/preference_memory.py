@@ -313,10 +313,163 @@ def extract_max_eta(
     return min(estimates) if estimates else None
 
 
+
+def is_hinglish(message: str) -> bool:
+    return bool(re.search(
+        r"\b(?:mujhe|chahiye|dikhao|batao|khana|khaana|"
+        r"bina|nahi|nahin|mat|teekha|tikha|shakahari|"
+        r"maansahari|rupaye|moongfali|mungfali|"
+        r"ke\s+andar|se\s+kam|se\s+allergy|allergy\s+hai)\b",
+        message,
+        re.IGNORECASE,
+    ))
+
+
+def normalize_hinglish_preferences(message: str) -> str:
+    """Normalize supported Roman Hindi phrases for safety parsing."""
+
+    if re.search(r"[\u0900-\u097f]", message):
+        raise PreferenceMemoryError(
+            "Please restate the request in English or Roman Hindi "
+            "so all safety restrictions can be verified"
+        )
+
+    if not is_hinglish(message):
+        return message
+
+    if re.search(
+        r"\b(?:non[\s-]?veg(?:etarian)?|veg(?:etarian)?|"
+        r"shakahari|shaakahari|maansahari)\s+"
+        r"(?:(?:khana|khaana|food)\s+)?"
+        r"(?:nahi|nahin|mat)\b",
+        message,
+        re.IGNORECASE,
+    ):
+        raise PreferenceMemoryError(
+            "Please clarify your dietary restriction"
+        )
+
+    text = message
+
+    aliases = {
+        "moongfali": "peanut",
+        "mungfali": "peanut",
+        "doodh": "milk",
+        "anda": "egg",
+        "ande": "eggs",
+        "badam": "almonds",
+        "badaam": "almonds",
+        "kaju": "cashews",
+        "gehun": "wheat",
+        "gehu": "wheat",
+        "jhinga": "shrimp",
+        "aur": "and",
+    }
+
+    for hindi, english in aliases.items():
+        text = re.sub(
+            rf"\b{hindi}\b",
+            english,
+            text,
+            flags=re.IGNORECASE,
+        )
+
+    text = re.sub(
+        rf"({ALLERGEN_LIST})\s+se\s+allergy\s+hai\b",
+        r"allergy to \1.",
+        text,
+        flags=re.IGNORECASE,
+    )
+
+    def normalize_without(match: re.Match[str]) -> str:
+        if re.match(
+            r"\s*(?:and|or)\s+",
+            text[match.end():],
+            re.IGNORECASE,
+        ):
+            raise PreferenceMemoryError(
+                "Please clarify all requested allergen exclusions"
+            )
+
+        return f"without {match.group(1)}"
+
+    text = re.sub(
+        rf"\bbina\s+({ALLERGEN_LIST})",
+        normalize_without,
+        text,
+        flags=re.IGNORECASE,
+    )
+
+    text = re.sub(
+        rf"({ALLERGEN_LIST})\s+"
+        r"(?:nahi|nahin|mat\s+dalna|mat\s+daalna)"
+        r"(?:\s+chahiye)?\b",
+        r"without \1",
+        text,
+        flags=re.IGNORECASE,
+    )
+
+    if re.search(
+        r"\b(?:bina|se\s+allerg(?:y|ic)|allergy\s+hai)\b",
+        text,
+        re.IGNORECASE,
+    ):
+        raise PreferenceMemoryError(
+            "Please clarify your allergen exclusions using "
+            "supported catalogue allergens"
+        )
+
+    text = re.sub(
+        r"\b(?:shakahari|shaakahari)\b",
+        "vegetarian",
+        text,
+        flags=re.IGNORECASE,
+    )
+
+    text = re.sub(
+        r"\bmaansahari\b",
+        "nonveg",
+        text,
+        flags=re.IGNORECASE,
+    )
+
+    text = re.sub(
+        r"\b(\d{1,3})\s*(?:minutes?|mins?)\s+"
+        r"(?:ke\s+andar|se\s+kam)\b",
+        r"within \1 minutes",
+        text,
+        flags=re.IGNORECASE,
+    )
+
+    text = re.sub(
+        r"(?:rs\.?|inr|\u20b9)?\s*"
+        r"(\d+(?:,\d{3})*(?:\.\d{1,2})?)\s*"
+        r"(?:rupaye|rupay|rupees?|rs\.?)?\s+"
+        r"(?:ke\s+andar|se\s+kam)\b",
+        r" budget \1",
+        text,
+        flags=re.IGNORECASE,
+    )
+
+    for pattern, replacement in (
+        (r"\b(?:bahut|zyada)\s+(?:teekha|tikha)\b", "very spicy"),
+        (r"\bkam\s+(?:teekha|tikha)\b", "less spicy"),
+        (r"\b(?:teekha|tikha)\s+(?:nahi|nahin)\b", "not spicy"),
+        (r"\b(?:teekha|tikha)\b", "spicy"),
+    ):
+        text = re.sub(
+            pattern, replacement, text, flags=re.IGNORECASE
+        )
+
+    return text
+
+
 def parse_explicit_preferences(
     message: str,
 ) -> ConversationContext:
     """Extract common explicitly stated preferences."""
+
+    message = normalize_hinglish_preferences(message)
 
     return ConversationContext(
         city=extract_city(message),
@@ -461,5 +614,10 @@ def apply_user_preferences(
             None
             if changed
             else context.pending_confirmation_id
+        ),
+        recommendation_order_verified=(
+            False
+            if changed
+            else context.recommendation_order_verified
         ),
     )

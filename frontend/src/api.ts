@@ -48,7 +48,56 @@ async function request<T>(
   return data as T
 }
 
+
+export interface GroupItem {
+  dish_id: string
+  dish_name: string
+  restaurant_name: string
+  quantity: number
+  unit_price: string
+  line_total: string
+}
+
+export interface GroupMember {
+  name: string
+  is_host: boolean
+  is_you: boolean
+  shared: boolean
+  items: GroupItem[]
+  subtotal: string
+}
+
+export interface GroupOrder {
+  group_id: string
+  city: string
+  status: 'open' | 'merged' | 'expired'
+  version: number
+  expires_at: string
+  is_host: boolean
+  members: GroupMember[]
+  total: string
+  can_merge: boolean
+}
+
+export interface GroupMergeResult {
+  group: GroupOrder
+  cart: Cart
+}
+
 export const api = {
+  createGroup: (token: string, city: string) =>
+    request<GroupOrder>('/groups', token, 'POST', { city }),
+  joinGroup: (token: string, id: string) =>
+    request<GroupOrder>(`/groups/${encodeURIComponent(id)}/join`, token, 'POST'),
+  getGroup: (token: string, id: string) =>
+    request<GroupOrder>(`/groups/${encodeURIComponent(id)}`, token),
+  shareGroupCart: (token: string, id: string) =>
+    request<GroupOrder>(`/groups/${encodeURIComponent(id)}/selection`, token, 'PUT'),
+  mergeGroup: (token: string, id: string, version: number) =>
+    request<GroupMergeResult>(`/groups/${encodeURIComponent(id)}/merge`, token, 'POST', {
+      expected_version: version,
+    }),
+
   signup: (body: unknown) => request<AuthResponse>('/auth/signup', undefined, 'POST', body),
   login: (body: { email: string; password: string }) =>
     request<AuthResponse>('/auth/login', undefined, 'POST', body),
@@ -76,6 +125,8 @@ export const api = {
   cart: (token: string) => request<Cart>('/cart', token),
   setQuantity: (token: string, dishId: string, quantity: number) =>
     request<Cart>(`/cart/items/${encodeURIComponent(dishId)}`, token, 'PATCH', { quantity }),
+  clearCart: (token: string) =>
+    request<Cart>('/cart', token, 'DELETE'),
   removeItem: (token: string, dishId: string) =>
     request<Cart>(`/cart/items/${encodeURIComponent(dishId)}`, token, 'DELETE'),
   orders: (token: string) => request<Page<Order>>('/orders?limit=30', token),
@@ -184,6 +235,80 @@ export async function timedChat(
     throw new Error(
       'Stream interrupted. Refresh your conversation before retrying.',
     )
+  } finally {
+    await reader.cancel().catch(() => undefined)
+    reader.releaseLock()
+  }
+}
+
+
+export interface OrderStatusUpdate {
+  order_id: string
+  status: Order['status']
+  title: string
+  message: string
+  updated_at: string
+}
+
+export async function streamOrderEvents(
+  token: string,
+  signal: AbortSignal,
+  onSnapshot: (updates: OrderStatusUpdate[]) => void,
+): Promise<'idle' | 'closed'> {
+  const response = await fetch('/api/v1/orders/events', {
+    headers: {
+      Accept: 'text/event-stream',
+      Authorization: `Bearer ${token}`,
+    },
+    signal,
+  })
+
+  if (!response.ok) {
+    throw new ApiError(response.status, 'Live order updates unavailable')
+  }
+
+  if (!response.body) {
+    throw new Error('Order event stream unavailable')
+  }
+
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) return 'closed'
+
+      buffer += decoder.decode(value, { stream: true })
+      let boundary: number
+
+      while ((boundary = buffer.indexOf('\n\n')) !== -1) {
+        const frame = buffer.slice(0, boundary)
+        buffer = buffer.slice(boundary + 2)
+
+        const event = frame.split('\n')
+          .find(line => line.startsWith('event: '))?.slice(7)
+
+        const raw = frame.split('\n')
+          .find(line => line.startsWith('data: '))?.slice(6)
+
+        if (!raw) continue
+
+        if (event === 'order_statuses') {
+          const data = JSON.parse(raw) as OrderStatusUpdate[]
+          if (Array.isArray(data)) onSnapshot(data)
+        } else if (event === 'idle') {
+          return 'idle'
+        } else if (event === 'error') {
+          const data = JSON.parse(raw) as {
+            status: number
+            message: string
+          }
+          throw new ApiError(data.status, data.message)
+        }
+      }
+    }
   } finally {
     await reader.cancel().catch(() => undefined)
     reader.releaseLock()
