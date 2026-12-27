@@ -2,8 +2,9 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Query, status
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Depends, Query, status
+from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.security import HTTPAuthorizationCredentials
 
 from backend.app.api.checkout_errors import (
     execute_checkout_operation,
@@ -24,10 +25,13 @@ from backend.app.schemas.order import (
 from backend.app.security.dependencies import (
     CurrentUser,
     DatabaseSession,
+    bearer_scheme,
+    unauthorized,
 )
 from backend.app.services.confirmed_order_service import (
     submit_confirmed_order,
 )
+from backend.app.services.order_event_service import stream_order_events
 from backend.app.services.order_lifecycle_service import (
     cancel_order,
     get_order_details,
@@ -90,6 +94,36 @@ def get_orders(
             limit=limit,
             offset=offset,
         )
+    )
+
+
+@router.get("/events")
+def order_events(
+    db: DatabaseSession,
+    user: CurrentUser,
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None,
+        Depends(bearer_scheme),
+    ],
+) -> StreamingResponse:
+    """Stream authenticated order status changes."""
+
+    if credentials is None:
+        raise unauthorized()
+
+    user_id = user.id
+    token = credentials.credentials
+
+    # Release the authentication read transaction.
+    db.rollback()
+
+    return StreamingResponse(
+        stream_order_events(user_id, token),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache, no-store",
+            "X-Accel-Buffering": "no",
+        },
     )
 
 

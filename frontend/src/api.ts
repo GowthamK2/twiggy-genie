@@ -189,3 +189,77 @@ export async function timedChat(
     reader.releaseLock()
   }
 }
+
+
+export interface OrderStatusUpdate {
+  order_id: string
+  status: Order['status']
+  title: string
+  message: string
+  updated_at: string
+}
+
+export async function streamOrderEvents(
+  token: string,
+  signal: AbortSignal,
+  onSnapshot: (updates: OrderStatusUpdate[]) => void,
+): Promise<'idle' | 'closed'> {
+  const response = await fetch('/api/v1/orders/events', {
+    headers: {
+      Accept: 'text/event-stream',
+      Authorization: `Bearer ${token}`,
+    },
+    signal,
+  })
+
+  if (!response.ok) {
+    throw new ApiError(response.status, 'Live order updates unavailable')
+  }
+
+  if (!response.body) {
+    throw new Error('Order event stream unavailable')
+  }
+
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) return 'closed'
+
+      buffer += decoder.decode(value, { stream: true })
+      let boundary: number
+
+      while ((boundary = buffer.indexOf('\n\n')) !== -1) {
+        const frame = buffer.slice(0, boundary)
+        buffer = buffer.slice(boundary + 2)
+
+        const event = frame.split('\n')
+          .find(line => line.startsWith('event: '))?.slice(7)
+
+        const raw = frame.split('\n')
+          .find(line => line.startsWith('data: '))?.slice(6)
+
+        if (!raw) continue
+
+        if (event === 'order_statuses') {
+          const data = JSON.parse(raw) as OrderStatusUpdate[]
+          if (Array.isArray(data)) onSnapshot(data)
+        } else if (event === 'idle') {
+          return 'idle'
+        } else if (event === 'error') {
+          const data = JSON.parse(raw) as {
+            status: number
+            message: string
+          }
+          throw new ApiError(data.status, data.message)
+        }
+      }
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined)
+    reader.releaseLock()
+  }
+}

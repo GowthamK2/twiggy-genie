@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { api, ApiError, timedChat } from './api'
+import { api, ApiError, timedChat, streamOrderEvents } from './api'
+import type { OrderStatusUpdate } from './api'
 import {
   ArrowRight, ArrowUp, Archive, Check, ChevronDown, CircleCheck, Clock3,
   Leaf, LoaderCircle, LogOut, MapPin, Menu, Minus, Plus, ReceiptText,
@@ -274,10 +275,15 @@ function App() {
   const [orders, setOrders] = useState<Order[]>([])
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
   const [tracking, setTracking] = useState<Tracking | null>(null)
+  const [orderUpdates, setOrderUpdates] = useState<OrderStatusUpdate[]>([])
+  const [orderEventRevision, setOrderEventRevision] = useState(0)
+  const orderStatusesRef = useRef(new Map<string, string>())
   const scrollRef = useRef<HTMLDivElement>(null)
   const sessionRef = useRef(token)
 
   function logout() {
+    orderStatusesRef.current.clear()
+    setOrderUpdates([])
     sessionRef.current = ''
     sessionStorage.removeItem('twiggy-token')
     setToken(''); setUser(null); setAddresses([]); setConversations([])
@@ -287,6 +293,8 @@ function App() {
     setSettings(false); setSidebarOpen(false); setMobileCart(false); setBusy(false); setCartBusy(false)
   }
   function acceptAuth(response: AuthResponse) {
+    orderStatusesRef.current.clear()
+    setOrderUpdates([])
     sessionRef.current = response.access_token
     sessionStorage.setItem('twiggy-token', response.access_token)
     setToken(response.access_token); setUser(response.user)
@@ -317,7 +325,63 @@ function App() {
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
-  }, [messages, busy, recommendations, streamedReply])
+  }, [messages, busy, recommendations, streamedReply, orderUpdates])
+
+  useEffect(() => {
+    if (!token) return
+
+    const controller = new AbortController()
+    let active = true
+    let retryTimer: number | undefined
+
+    function onSnapshot(snapshot: OrderStatusUpdate[]) {
+      if (!active || sessionRef.current !== token) return
+
+      const notifications: OrderStatusUpdate[] = []
+
+      for (const update of snapshot) {
+        const previous = orderStatusesRef.current.get(update.order_id)
+        const terminal = update.status === 'delivered' || update.status === 'cancelled'
+
+        if (previous !== update.status && (previous !== undefined || !terminal)) {
+          notifications.push(update)
+        }
+
+        orderStatusesRef.current.set(update.order_id, update.status)
+      }
+
+      if (notifications.length > 0) {
+        setOrderUpdates(previous => [...previous, ...notifications].slice(-10))
+      }
+    }
+
+    async function connect() {
+      try {
+        const result = await streamOrderEvents(
+          token, controller.signal, onSnapshot,
+        )
+
+        if (!active || controller.signal.aborted) return
+
+        retryTimer = window.setTimeout(
+          () => void connect(),
+          result === 'idle' ? 20000 : 1500,
+        )
+      } catch (err) {
+        if (!active || controller.signal.aborted) return
+        if (err instanceof ApiError && err.status === 401) return
+        retryTimer = window.setTimeout(() => void connect(), 5000)
+      }
+    }
+
+    void connect()
+
+    return () => {
+      active = false
+      controller.abort()
+      if (retryTimer !== undefined) window.clearTimeout(retryTimer)
+    }
+  }, [token, orderEventRevision])
 
   const trackedId = selectedOrder?.id
   useEffect(() => {
@@ -409,6 +473,7 @@ function App() {
       setExecution(result.execution); setElapsed(durationMs)
       if (result.order) {
         setOperation('Order placed')
+        setOrderEventRevision(value => value + 1)
         setOrders(previous => [result.order!, ...previous.filter(item => item.id !== result.order?.id)])
         setSelectedOrder(result.order); setTracking(null)
       } else if (result.checkout_preview) {
@@ -570,6 +635,27 @@ function App() {
               </div>
             </article>}
             {busy && !streamedReply && <div className="thinking"><LoaderCircle className="spin" size={19} /><span>Genie is working...</span></div>}
+            {orderUpdates.length > 0 && (
+              <section className="order-live-updates" aria-live="polite" aria-label="Live order updates">
+                <div className="order-live-heading">
+                  <span><Truck size={18} /> Live order updates</span>
+                  <button className="text-button" onClick={() => void openOrders()}>View orders</button>
+                </div>
+                {orderUpdates.map(update => (
+                  <article
+                    className={`order-live-card ${update.status}`}
+                    key={`${update.order_id}-${update.status}`}
+                  >
+                    <div className="order-live-icon"><Truck size={19} /></div>
+                    <div>
+                      <strong>{update.title}</strong>
+                      <p>{update.message}</p>
+                      <small>Order {update.order_id.slice(0, 8)} ? {new Date(update.updated_at).toLocaleTimeString()}</small>
+                    </div>
+                  </article>
+                ))}
+              </section>
+            )}
             {!busy && recommendations.length > 0 && <div className="recommendation-list">
               {recommendations.map(item => <div className="recommendation-card" key={item.dish_id}><div><strong>{item.name}</strong><small>{item.dish_id} · {rupees(item.price)}</small></div><button className="secondary small" disabled={cartBusy} onClick={() => void sendMessage(`Add ${item.dish_id} to my cart`)}><Plus size={14} /> Add</button></div>)}
             </div>}
